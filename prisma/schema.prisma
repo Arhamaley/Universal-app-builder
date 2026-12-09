@@ -1,0 +1,261 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WorkspaceRole {
+  owner
+  admin
+  editor
+  viewer
+}
+
+enum SubscriptionStatus {
+  active
+  trialing
+  past_due
+  canceled
+}
+
+enum CreditReason {
+  monthly_grant
+  ai_run
+  top_up
+  refund
+}
+
+enum ProjectFramework {
+  nextjs
+  react_vite
+  static_html
+}
+
+enum ProjectVisibility {
+  private
+  unlisted
+  public
+}
+
+enum AiRunStatus {
+  pending
+  streaming
+  succeeded
+  failed
+}
+
+enum DeploymentTarget {
+  hosted_preview
+  github
+  zip
+}
+
+enum DeploymentStatus {
+  queued
+  building
+  live
+  failed
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  authProviderId String   @unique @map("auth_provider_id")
+  email          String   @unique
+  name           String?
+  passwordHash   String?  @map("password_hash")
+  avatarUrl      String?  @map("avatar_url")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  ownedWorkspaces Workspace[]       @relation("WorkspaceOwner")
+  memberships     WorkspaceMember[]
+  creditEntries   CreditLedger[]
+  createdVersions ProjectVersion[]  @relation("VersionAuthor")
+  aiRuns          AiRun[]
+  auditLogs       AuditLog[]        @relation("AuditActor")
+
+  @@map("users")
+}
+
+model Workspace {
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String
+  slug             String   @unique
+  ownerId          String   @map("owner_id") @db.Uuid
+  stripeCustomerId String?  @unique @map("stripe_customer_id")
+  planTier         String   @default("free") @map("plan_tier")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  owner         User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members       WorkspaceMember[]
+  subscription  Subscription?
+  creditEntries CreditLedger[]
+  projects      Project[]
+  auditLogs     AuditLog[]
+
+  @@index([ownerId])
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          String        @id @default(uuid()) @db.Uuid
+  workspaceId String        @map("workspace_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  role        WorkspaceRole @default(editor)
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+model Subscription {
+  id                     String             @id @default(uuid()) @db.Uuid
+  workspaceId            String             @unique @map("workspace_id") @db.Uuid
+  stripeSubscriptionId   String             @unique @map("stripe_subscription_id")
+  status                 SubscriptionStatus @default(trialing)
+  monthlyCreditAllowance Int                @default(100) @map("monthly_credit_allowance")
+  currentPeriodEnd       DateTime           @map("current_period_end")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+model CreditLedger {
+  id          String       @id @default(uuid()) @db.Uuid
+  workspaceId String       @map("workspace_id") @db.Uuid
+  userId      String?      @map("user_id") @db.Uuid
+  delta       Int
+  reason      CreditReason
+  referenceId String?      @map("reference_id")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@map("credit_ledger")
+}
+
+model Template {
+  id                 String           @id @default(uuid()) @db.Uuid
+  name               String
+  category           String
+  description        String
+  framework          ProjectFramework @default(react_vite)
+  thumbnailUrl       String?          @map("thumbnail_url")
+  snapshotStorageKey String           @map("snapshot_storage_key")
+  isPublic           Boolean          @default(true) @map("is_public")
+  createdAt          DateTime         @default(now()) @map("created_at")
+
+  projects Project[]
+
+  @@map("templates")
+}
+
+model Project {
+  id              String            @id @default(uuid()) @db.Uuid
+  workspaceId     String            @map("workspace_id") @db.Uuid
+  templateId      String?           @map("template_id") @db.Uuid
+  name            String
+  slug            String
+  description     String?
+  framework       ProjectFramework  @default(react_vite)
+  activeVersionId String?           @map("active_version_id") @db.Uuid
+  visibility      ProjectVisibility @default(private)
+  deletedAt       DateTime?         @map("deleted_at")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  template    Template?        @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  versions    ProjectVersion[]
+  aiRuns      AiRun[]
+  deployments Deployment[]
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, deletedAt])
+  @@map("projects")
+}
+
+model ProjectVersion {
+  id                 String   @id @default(uuid()) @db.Uuid
+  projectId          String   @map("project_id") @db.Uuid
+  versionNumber      Int      @map("version_number")
+  parentVersionId    String?  @map("parent_version_id") @db.Uuid
+  summary            String
+  snapshotStorageKey String   @map("snapshot_storage_key")
+  filesJson          Json?    @map("files_json")
+  createdById        String?  @map("created_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   User?        @relation("VersionAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  aiRun       AiRun?
+  deployments Deployment[]
+
+  @@unique([projectId, versionNumber])
+  @@index([projectId, createdAt])
+  @@map("project_versions")
+}
+
+model AiRun {
+  id                 String      @id @default(uuid()) @db.Uuid
+  projectId          String      @map("project_id") @db.Uuid
+  userId             String?     @map("user_id") @db.Uuid
+  prompt             String
+  modelName          String      @map("model_name")
+  inputTokens        Int         @default(0) @map("input_tokens")
+  outputTokens       Int         @default(0) @map("output_tokens")
+  creditsCharged     Int         @default(0) @map("credits_charged")
+  status             AiRunStatus @default(pending)
+  resultingVersionId String?     @unique @map("resulting_version_id") @db.Uuid
+  createdAt          DateTime    @default(now()) @map("created_at")
+
+  project          Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user             User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  resultingVersion ProjectVersion? @relation(fields: [resultingVersionId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, createdAt])
+  @@map("ai_runs")
+}
+
+model Deployment {
+  id        String           @id @default(uuid()) @db.Uuid
+  projectId String           @map("project_id") @db.Uuid
+  versionId String           @map("version_id") @db.Uuid
+  target    DeploymentTarget
+  status    DeploymentStatus @default(queued)
+  deployUrl String?          @map("deploy_url")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  project Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version ProjectVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@map("deployments")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  workspaceId  String   @map("workspace_id") @db.Uuid
+  actorId      String?  @map("actor_id") @db.Uuid
+  action       String
+  resourceType String   @map("resource_type")
+  resourceId   String   @map("resource_id")
+  summary      String?
+  metadata     Json?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User?     @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@map("audit_logs")
+}
