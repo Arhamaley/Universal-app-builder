@@ -247,6 +247,32 @@ export function BuilderStudio() {
     executePrompt(project.id, autoPromptParam).catch(() => {});
   }, [project, autoPromptParam, router, executePrompt]);
 
+  useEffect(() => {
+    if (!project) return;
+    window.dispatchEvent(
+      new CustomEvent("uab:project-context", {
+        detail: {
+          projectName: project.name,
+          activeVersionNumber: project.activeVersionNumber,
+          filePaths: draftFiles.map((f) => f.path),
+        },
+      }),
+    );
+  }, [project, draftFiles]);
+
+  useEffect(() => {
+    if (!project) return;
+    function onApplyPrompt(e: Event) {
+      const prompt = (e as CustomEvent<{ prompt?: string }>).detail?.prompt;
+      if (prompt && project) {
+        setSidebarTab("ai");
+        executePrompt(project.id, prompt).catch(() => {});
+      }
+    }
+    window.addEventListener("uab:apply-prompt", onApplyPrompt);
+    return () => window.removeEventListener("uab:apply-prompt", onApplyPrompt);
+  }, [project, executePrompt]);
+
   const selectedFile = useMemo(
     () => draftFiles.find((file) => file.path === selectedPath) ?? draftFiles[0],
     [draftFiles, selectedPath],
