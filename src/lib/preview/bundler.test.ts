@@ -38,6 +38,25 @@ describe("preview bundler and secret scanner", () => {
     expect(html).toContain("<\\/script>");
   });
 
+  it("injects virtual page map and SPA navigation guard for multi-page links", () => {
+    const html = buildSandboxedPreviewHtml([
+      {
+        path: "index.html",
+        language: "html",
+        content: '<html><head></head><body><a href="/about">About</a><a href="/menu">Menu</a></body></html>',
+      },
+      {
+        path: "about.html",
+        language: "html",
+        content: "<html><body><h1>About Us</h1></body></html>",
+      },
+    ]);
+
+    expect(html).toContain('"about":"<h1>About Us</h1>"');
+    expect(html).toContain("findSectionTarget");
+    expect(html).toContain("e.preventDefault()");
+  });
+
   it("detects leaked secret keys in project files", () => {
     const findings = scanFilesForSecrets([
       {

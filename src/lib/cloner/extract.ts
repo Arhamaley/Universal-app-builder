@@ -312,9 +312,9 @@ export function buildClonedFilesFromBlueprint(bp: ExtractedPageBlueprint): Proje
   const primaryCta = bp.buttons[0] ?? "Get Started";
   const secondaryCta = bp.buttons[1] ?? navLabels[0] ?? "Learn More";
 
-  const sourceSections: ExtractedSection[] =
+  const baseSections: ExtractedSection[] =
     bp.sections.length > 0
-      ? bp.sections
+      ? [...bp.sections]
       : (bp.headings.slice(1).length > 0
           ? bp.headings.slice(1)
           : ["Core Interface", "Interactive Workflow", "Fast Responsive Layout"]
@@ -324,7 +324,16 @@ export function buildClonedFilesFromBlueprint(bp: ExtractedPageBlueprint): Proje
           items: [],
         }));
 
-  const cards = sourceSections
+  while (baseSections.length < navLabels.length && baseSections.length < 6) {
+    const label = navLabels[baseSections.length] ?? `Section ${baseSections.length + 1}`;
+    baseSections.push({
+      heading: label,
+      paragraphs: [`${label} details and interactive controls cloned from ${host}.`],
+      items: [],
+    });
+  }
+
+  const cards = baseSections
     .slice(0, 6)
     .map((sec, idx) => {
       const desc =
@@ -337,7 +346,8 @@ export function buildClonedFilesFromBlueprint(bp: ExtractedPageBlueprint): Proje
               .map((item) => `<li>${escapeHtml(item)}</li>`)
               .join("")}</ul>`
           : "";
-      return `<article id="sec-${idx}" class="card" data-title="${escapeHtml(sec.heading.toLowerCase())}">
+      const slug = sec.heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      return `<article id="sec-${idx}" data-section="${escapeHtml(slug)}" class="card" data-title="${escapeHtml(sec.heading.toLowerCase())}">
         <span class="tag">0${idx + 1}</span>
         <h3>${escapeHtml(sec.heading)}</h3>
         <p>${escapeHtml(desc)}</p>

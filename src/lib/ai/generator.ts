@@ -353,14 +353,16 @@ function buildCustomLandingFiles(title: string): ProjectFile[] {
       <strong class="brand">${escapeHtml(title)}</strong>
       <div class="nav-links">
         <a href="#features">Features</a>
+        <a href="#about">About</a>
         <a href="#pricing">Pricing</a>
+        <a href="#contact">Contact</a>
         <button id="nav-cta" class="btn-primary">Get Started</button>
       </div>
     </nav>
     <header class="hero">
       <span class="pill">Production Ready • Built with Universal App Builder</span>
       <h1>${escapeHtml(title)}</h1>
-      <p>Designed with responsive layouts, interactive pricing, and conversion-focused calls to action.</p>
+      <p>Designed with responsive layouts, interactive pricing, and working navigation across every section.</p>
       <div class="actions">
         <button id="hero-cta" class="btn-primary">Launch Now</button>
         <button id="billing-toggle" class="btn-secondary">Monthly Plan</button>
@@ -371,9 +373,21 @@ function buildCustomLandingFiles(title: string): ProjectFile[] {
       <article class="card"><h3>Built-in Analytics</h3><p>Track user conversion and workspace growth in real time.</p></article>
       <article class="card"><h3>Enterprise Security</h3><p>Strict data isolation, encrypted transport, and audit logging.</p></article>
     </section>
-    <section id="pricing" class="pricing">
+    <section id="about" class="card" style="margin-bottom:24px;">
+      <h3>About ${escapeHtml(title)}</h3>
+      <p>Every navigation item, interactive control, and form in this workspace runs smoothly without leaving the page.</p>
+    </section>
+    <section id="pricing" class="pricing" style="margin-bottom:24px;">
       <div class="card"><h3>Starter</h3><p class="price" data-m="$19" data-y="$15">$19<span>/mo</span></p><p>Everything needed to ship your first release.</p></div>
       <div class="card featured"><h3>Pro Scale</h3><p class="price" data-m="$49" data-y="$39">$49<span>/mo</span></p><p>Unlimited collaborators, priority speed, and exports.</p></div>
+    </section>
+    <section id="contact" class="card">
+      <h3>Contact Us</h3>
+      <form id="contact-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <input type="text" required placeholder="Your name" style="flex:1;min-width:140px;padding:8px 12px;border-radius:8px;border:1px solid #27272a;background:#09090b;color:inherit;" />
+        <input type="email" required placeholder="you@example.com" style="flex:1;min-width:160px;padding:8px 12px;border-radius:8px;border:1px solid #27272a;background:#09090b;color:inherit;" />
+        <button type="submit" class="btn-primary">Send Message</button>
+      </form>
     </section>
     <p id="status" class="status" aria-live="polite"></p>
   </div>
@@ -425,8 +439,16 @@ toggle?.addEventListener("click", () => {
 
 document.querySelectorAll("#nav-cta, #hero-cta").forEach((btn) => {
   btn.addEventListener("click", () => {
-    if (status) status.textContent = "Interactive preview ready — connect Stripe or custom backend next.";
+    const contactEl = document.getElementById("contact");
+    if (contactEl) contactEl.scrollIntoView({ behavior: "smooth" });
+    if (status) status.textContent = "Interactive preview ready — fill out the form below.";
   });
+});
+
+document.getElementById("contact-form")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (status) status.textContent = "Message received! Thanks for reaching out.";
+  e.target.reset();
 });`,
     },
   ];
@@ -714,14 +736,18 @@ export async function generateProjectFiles(
 
   const systemInstruction =
     "You are an elite frontend product engineer inside Universal App Builder. " +
-    "Build a complete, polished, responsive, interactive website or web application matching the user's request. " +
+    "Build a complete, polished, responsive, 100% working interactive single-page website or web application matching the user's request. " +
+    "CRITICAL NAVIGATION & WORKING RULES:\n" +
+    "- NEVER use dead route links like href=\"/about\", href=\"/menu\", href=\"contact.html\", or form action=\"/submit\".\n" +
+    "- Every navigation item (Home, About, Menu, Services, Pricing, Contact, etc.) MUST use either <a href=\"#section-id\"> linked to a full <section id=\"section-id\"> OR JS view/tab switching (data-view) with complete realistic content inside EVERY view.\n" +
+    "- Every button, filter, tab, search input, cart/booking widget, modal, and form MUST work completely in vanilla JS (app.js) with instant visual updates.\n" +
     "Reply ONLY using this exact delimiter format (no markdown code fences around the output):\n" +
     "===SUMMARY===\nOne short sentence describing what was built\n" +
     "===FILE:index.html===\nComplete valid HTML5 document\n" +
     "===FILE:styles.css===\nComplete modern responsive CSS\n" +
-    "===FILE:app.js===\nInteractive vanilla JS\n" +
+    "===FILE:app.js===\nComplete interactive vanilla JS\n" +
     "===END===\n" +
-    "Keep paths relative without '..' and keep total code concise and production-ready.";
+    "Keep paths relative without '..' and keep total code concise, complete, and production-ready.";
 
   const primary = getActiveGeminiModel();
   const candidates = [
@@ -801,7 +827,7 @@ export function buildWebsiteClonePrompt(
     customInstruction?.trim()
       ? `User Customization Request: ${customInstruction.trim()}`
       : "",
-    "Requirements: Recreate the layout and style closely, make all navigation, search/filter controls, tabs, buttons, and forms genuinely working in vanilla JavaScript (with local state), avoid broken external relative URLs, and do not hardcode any API secrets.",
+    "Requirements: Recreate the layout and style closely. Convert EVERY navigation link from the original site (such as About, Menu, Features, Pricing, Contact) into working in-page anchors (#section-id) or interactive JS tabs/views with full content populated for every nav item — NEVER use broken href=\"/about\" or external URLs. Wire all navigation, search/filter controls, tabs, buttons, and forms with complete working vanilla JavaScript, avoid broken relative asset URLs, and do not hardcode any API secrets.",
   ]
     .filter(Boolean)
     .join("\n");
