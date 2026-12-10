@@ -3,11 +3,17 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { generateProjectFiles } from "@/lib/ai/generator";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
-import { clonePublicUrlToFiles } from "@/lib/cloner/extract";
+import {
+  executeAppClone,
+  executeWebsiteClone,
+  type AppCloneOptions,
+  type WebsiteCloneOptions,
+} from "@/lib/cloner/clone-runner";
 import { isPostgresConfigured } from "@/lib/db/config";
 import {
   pgApplyBillingAction,
   pgAuthenticateUserAccount,
+  pgCloneAppIntoProject,
   pgCloneUrlIntoProject,
   pgCreateProject,
   pgCreateWorkspace,
@@ -880,9 +886,10 @@ export async function cloneUrlIntoProject(
   role: WorkspaceRole = "owner",
   dbPath = DEFAULT_DB_PATH,
   actorId = "user_demo",
-): Promise<{ project: ProjectRecord; sourceTitle: string }> {
+  options?: WebsiteCloneOptions,
+): Promise<{ project: ProjectRecord; sourceTitle: string; mode: "gemini" | "local_engine" }> {
   if (shouldUsePostgres(dbPath)) {
-    return pgCloneUrlIntoProject(projectId, rawUrl, workspaceId, role, actorId);
+    return pgCloneUrlIntoProject(projectId, rawUrl, workspaceId, role, actorId, options);
   }
   assertWorkspacePermission(role, "project:edit");
   const state = await readState(dbPath);
@@ -893,16 +900,16 @@ export async function cloneUrlIntoProject(
     throw new Error("Project not found.");
   }
 
-  const { blueprint, files } = await clonePublicUrlToFiles(rawUrl);
+  const cloned = await executeWebsiteClone(rawUrl, options);
   const nextVersion =
     project.versions.reduce((max, v) => Math.max(max, v.versionNumber), 0) + 1;
   const now = new Date().toISOString();
 
   project.versions.push({
     versionNumber: nextVersion,
-    summary: `Cloned URL: ${new URL(blueprint.sourceUrl).hostname}`,
+    summary: cloned.summary,
     createdAt: now,
-    files,
+    files: cloned.files,
   });
   project.activeVersionNumber = nextVersion;
   project.updatedAt = now;
@@ -913,11 +920,59 @@ export async function cloneUrlIntoProject(
     action: "project.url_cloned",
     resourceType: "project",
     resourceId: project.id,
-    summary: `Cloned layout from ${blueprint.sourceUrl} into v${nextVersion}`,
+    summary: `Cloned layout from ${cloned.sourceUrl ?? rawUrl} into v${nextVersion}`,
   });
 
   await writeState(state, dbPath);
-  return { project, sourceTitle: blueprint.title };
+  return { project, sourceTitle: cloned.sourceTitle, mode: cloned.mode };
+}
+
+export async function cloneAppIntoProject(
+  projectId: string,
+  appTarget: string,
+  workspaceId = DEFAULT_WORKSPACE_ID,
+  role: WorkspaceRole = "owner",
+  dbPath = DEFAULT_DB_PATH,
+  actorId = "user_demo",
+  options?: AppCloneOptions,
+): Promise<{ project: ProjectRecord; sourceTitle: string; mode: "gemini" | "local_engine" }> {
+  if (shouldUsePostgres(dbPath)) {
+    return pgCloneAppIntoProject(projectId, appTarget, workspaceId, role, actorId, options);
+  }
+  assertWorkspacePermission(role, "project:edit");
+  const state = await readState(dbPath);
+  const project = state.projects.find(
+    (p) => p.id === projectId && p.workspaceId === workspaceId,
+  );
+  if (!project) {
+    throw new Error("Project not found.");
+  }
+
+  const cloned = await executeAppClone(appTarget, options);
+  const nextVersion =
+    project.versions.reduce((max, v) => Math.max(max, v.versionNumber), 0) + 1;
+  const now = new Date().toISOString();
+
+  project.versions.push({
+    versionNumber: nextVersion,
+    summary: cloned.summary,
+    createdAt: now,
+    files: cloned.files,
+  });
+  project.activeVersionNumber = nextVersion;
+  project.updatedAt = now;
+
+  appendAuditLog(state, {
+    workspaceId,
+    actorId,
+    action: "project.app_cloned",
+    resourceType: "project",
+    resourceId: project.id,
+    summary: `Cloned app "${cloned.sourceTitle}" into v${nextVersion}`,
+  });
+
+  await writeState(state, dbPath);
+  return { project, sourceTitle: cloned.sourceTitle, mode: cloned.mode };
 }
 
 export async function listWorkspaceMembers(

@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
+  AppWindow,
   ArrowLeft,
   Code2,
   Coins,
@@ -12,6 +13,7 @@ import {
   ExternalLink,
   Eye,
   Globe,
+  History,
   Laptop,
   Loader2,
   Lock,
@@ -23,6 +25,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { APP_CLONE_PRESETS } from "@/lib/cloner/extract";
 import { buildSandboxedPreviewHtml, scanFilesForSecrets } from "@/lib/preview/bundler";
 import { STARTER_TEMPLATES } from "@/lib/templates/catalog";
 import { cn } from "@/lib/utils";
@@ -53,6 +56,19 @@ function inferLanguage(filename: string): ProjectFile["language"] {
   return "ts";
 }
 
+function normalizeHttpUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+const POLISH_SHORTCUTS = [
+  "Make the layout cleaner and mobile-responsive",
+  "Make all buttons, forms, search filters, and tabs interactive",
+  "Refine colors, spacing, and typography contrast",
+];
+
 export function BuilderStudio() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -63,23 +79,31 @@ export function BuilderStudio() {
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [creditBalance, setCreditBalance] = useState<number>(100);
   const [draftFiles, setDraftFiles] = useState<ProjectFile[]>([]);
+  const deferredDraftFiles = useDeferredValue(draftFiles);
   const [selectedPath, setSelectedPath] = useState<string>("index.html");
+
+  const [sidebarTab, setSidebarTab] = useState<"ai" | "clone" | "versions">("ai");
   const [canvasTab, setCanvasTab] = useState<"preview" | "code">("preview");
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
+
   const [promptInput, setPromptInput] = useState<string>("");
-  const [showUrlClone, setShowUrlClone] = useState<boolean>(false);
   const [cloneUrl, setCloneUrl] = useState<string>("");
+  const [cloneUrlTweaks, setCloneUrlTweaks] = useState<string>("");
+  const [cloneUrlMode, setCloneUrlMode] = useState<"ai" | "blueprint">("ai");
+
+  const [cloneAppTarget, setCloneAppTarget] = useState<string>(APP_CLONE_PRESETS[0].name);
+  const [cloneAppTweaks, setCloneAppTweaks] = useState<string>("");
+
   const [newFileName, setNewFileName] = useState<string>("");
-  const [showNewFileInput, setShowNewFileInput] = useState<boolean>(false);
+  const [showNewFileInput, setShowNewFileNameInput] = useState<boolean>(false);
   const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
   const [previewNonce, setPreviewNonce] = useState<number>(0);
   const [elapsedSec, setElapsedSec] = useState<number>(0);
   const autoPromptRanRef = useRef<string | null>(null);
 
   const [notice, setNotice] = useState<{ type: "ok" | "error"; text: string } | null>(null);
-  const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [busyMode, setBusyMode] = useState<"ai" | "clone_url" | "clone_app" | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [isCloningUrl, setIsCloningUrl] = useState<boolean>(false);
 
   useEffect(() => {
     let active = true;
@@ -153,56 +177,66 @@ export function BuilderStudio() {
     };
   }, [projectParam, templateParam, router]);
 
-  const executePrompt = useCallback(async (targetProjectId: string, rawPrompt: string) => {
-    const prompt = rawPrompt.trim();
-    if (prompt.length < 3) return;
-
-    setIsGenerating(true);
-    setElapsedSec(0);
-    setNotice(null);
-    setCanvasTab("preview");
+  useEffect(() => {
+    if (!busyMode) return;
     const interval = setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => clearInterval(interval);
+  }, [busyMode]);
 
-    try {
-      const res = await fetch(`/api/projects/${targetProjectId}/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
-      });
-      const data = (await res.json()) as {
-        project?: ProjectRecord;
-        creditBalance?: number;
-        aiRun?: { creditsCharged: number; modelName?: string; resultingVersion: number };
-        error?: string;
-      };
-      if (!res.ok || !data.project) {
-        setNotice({ type: "error", text: data.error ?? "Generation failed." });
-        return;
-      }
-
-      setProject(data.project);
-      if (typeof data.creditBalance === "number") setCreditBalance(data.creditBalance);
-
-      const nextVer = data.project.versions.find(
-        (v) => v.versionNumber === data.project?.activeVersionNumber,
-      );
-      if (nextVer) {
-        setDraftFiles(nextVer.files.map((f) => ({ ...f })));
-        setSelectedPath(nextVer.files[0]?.path ?? "index.html");
-      }
-      setPreviewNonce((n) => n + 1);
-      setPromptInput("");
-      setNotice({
-        type: "ok",
-        text: `Built v${data.aiRun?.resultingVersion ?? data.project.activeVersionNumber} (${data.aiRun?.modelName ?? "AI"})`,
-      });
-    } catch {
-      setNotice({ type: "error", text: "Network error during generation." });
-    } finally {
-      clearInterval(interval);
-      setIsGenerating(false);
+  const applyUpdatedProject = useCallback((updated: ProjectRecord, okMessage: string) => {
+    setProject(updated);
+    const activeVer =
+      updated.versions.find((v) => v.versionNumber === updated.activeVersionNumber) ??
+      updated.versions[updated.versions.length - 1];
+    if (activeVer) {
+      setDraftFiles(activeVer.files.map((f) => ({ ...f })));
+      setSelectedPath(activeVer.files[0]?.path ?? "index.html");
     }
+    setPreviewNonce((n) => n + 1);
+    setCanvasTab("preview");
+    setNotice({ type: "ok", text: okMessage });
   }, []);
+
+  const executePrompt = useCallback(
+    async (targetProjectId: string, rawPrompt: string) => {
+      const prompt = rawPrompt.trim();
+      if (prompt.length < 3) return;
+
+      setBusyMode("ai");
+      setElapsedSec(0);
+      setNotice(null);
+      setCanvasTab("preview");
+
+      try {
+        const res = await fetch(`/api/projects/${targetProjectId}/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt }),
+        });
+        const data = (await res.json()) as {
+          project?: ProjectRecord;
+          creditBalance?: number;
+          aiRun?: { creditsCharged: number; modelName?: string; resultingVersion: number };
+          error?: string;
+        };
+        if (!res.ok || !data.project) {
+          setNotice({ type: "error", text: data.error ?? "Generation failed." });
+          return;
+        }
+        if (typeof data.creditBalance === "number") setCreditBalance(data.creditBalance);
+        setPromptInput("");
+        applyUpdatedProject(
+          data.project,
+          `Built v${data.aiRun?.resultingVersion ?? data.project.activeVersionNumber} (${data.aiRun?.modelName ?? "AI"})`,
+        );
+      } catch {
+        setNotice({ type: "error", text: "Network error during generation." });
+      } finally {
+        setBusyMode(null);
+      }
+    },
+    [applyUpdatedProject],
+  );
 
   useEffect(() => {
     if (!project || !autoPromptParam) return;
@@ -218,7 +252,10 @@ export function BuilderStudio() {
     [draftFiles, selectedPath],
   );
 
-  const previewHtml = useMemo(() => buildSandboxedPreviewHtml(draftFiles), [draftFiles]);
+  const previewHtml = useMemo(
+    () => buildSandboxedPreviewHtml(deferredDraftFiles),
+    [deferredDraftFiles],
+  );
   const secretFindings = useMemo(() => scanFilesForSecrets(draftFiles), [draftFiles]);
 
   function handleFileEdit(nextContent: string) {
@@ -239,7 +276,7 @@ export function BuilderStudio() {
     }
     if (draftFiles.some((f) => f.path === cleaned)) {
       setSelectedPath(cleaned);
-      setShowNewFileInput(false);
+      setShowNewFileNameInput(false);
       setNewFileName("");
       return;
     }
@@ -249,7 +286,7 @@ export function BuilderStudio() {
     ]);
     setSelectedPath(cleaned);
     setNewFileName("");
-    setShowNewFileInput(false);
+    setShowNewFileNameInput(false);
   }
 
   function handleDeleteFile(pathToDelete: string) {
@@ -304,11 +341,7 @@ export function BuilderStudio() {
         setNotice({ type: "error", text: data.error ?? "Restore failed." });
         return;
       }
-      setProject(data.project);
-      const restored = data.project.versions.find((v) => v.versionNumber === versionNumber);
-      if (restored) setDraftFiles(restored.files.map((f) => ({ ...f })));
-      setPreviewNonce((n) => n + 1);
-      setNotice({ type: "ok", text: `Restored v${versionNumber}` });
+      applyUpdatedProject(data.project, `Restored v${versionNumber}`);
     } catch {
       setNotice({ type: "error", text: "Network error restoring version." });
     }
@@ -346,16 +379,29 @@ export function BuilderStudio() {
     }
   }
 
-  async function handleCloneUrl(e: React.FormEvent) {
+  async function handleCloneWebsite(e: React.FormEvent) {
     e.preventDefault();
     if (!project) return;
-    setIsCloningUrl(true);
+    const normalized = normalizeHttpUrl(cloneUrl);
+    if (!normalized) {
+      setNotice({ type: "error", text: "Paste a website URL first." });
+      return;
+    }
+
+    setBusyMode("clone_url");
+    setElapsedSec(0);
     setNotice(null);
+    setCanvasTab("preview");
+
     try {
       const response = await fetch(`/api/projects/${project.id}/clone-url`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: cloneUrl }),
+        body: JSON.stringify({
+          url: normalized,
+          mode: cloneUrlMode,
+          customInstruction: cloneUrlTweaks.trim() || undefined,
+        }),
       });
       const data = (await response.json()) as {
         project?: ProjectRecord;
@@ -363,35 +409,79 @@ export function BuilderStudio() {
         error?: string;
       };
       if (!response.ok || !data.project) {
-        setNotice({ type: "error", text: data.error ?? "URL clone failed." });
+        setNotice({ type: "error", text: data.error ?? "Website clone failed." });
       } else {
-        setProject(data.project);
-        const latest = data.project.versions.find(
-          (v) => v.versionNumber === data.project?.activeVersionNumber,
+        applyUpdatedProject(
+          data.project,
+          `Cloned website: ${data.sourceTitle ?? normalized}`,
         );
-        if (latest) {
-          setDraftFiles(latest.files.map((f) => ({ ...f })));
-          setSelectedPath(latest.files[0]?.path ?? "index.html");
-        }
-        setPreviewNonce((n) => n + 1);
-        setShowUrlClone(false);
-        setNotice({ type: "ok", text: `Cloned ${data.sourceTitle}` });
       }
     } catch {
-      setNotice({ type: "error", text: "Unable to clone URL." });
+      setNotice({ type: "error", text: "Unable to clone website URL." });
     } finally {
-      setIsCloningUrl(false);
+      setBusyMode(null);
     }
   }
 
+  async function handleCloneApp(e: React.FormEvent) {
+    e.preventDefault();
+    if (!project) return;
+    if (cloneAppTarget.trim().length < 2) {
+      setNotice({ type: "error", text: "Enter an app name or URL." });
+      return;
+    }
+
+    setBusyMode("clone_app");
+    setElapsedSec(0);
+    setNotice(null);
+    setCanvasTab("preview");
+
+    try {
+      const matched = APP_CLONE_PRESETS.find((p) => p.name === cloneAppTarget.trim());
+      const response = await fetch(`/api/projects/${project.id}/clone-app`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          appTarget: cloneAppTarget.trim(),
+          presetId: matched?.id,
+          customInstruction: cloneAppTweaks.trim() || undefined,
+        }),
+      });
+      const data = (await response.json()) as {
+        project?: ProjectRecord;
+        sourceTitle?: string;
+        error?: string;
+      };
+      if (!response.ok || !data.project) {
+        setNotice({ type: "error", text: data.error ?? "App clone failed." });
+      } else {
+        applyUpdatedProject(
+          data.project,
+          `Cloned app: ${data.sourceTitle ?? cloneAppTarget}`,
+        );
+      }
+    } catch {
+      setNotice({ type: "error", text: "Unable to clone app." });
+    } finally {
+      setBusyMode(null);
+    }
+  }
+
+  const busyLabel =
+    busyMode === "clone_url"
+      ? `Cloning website... (${elapsedSec}s)`
+      : busyMode === "clone_app"
+        ? `Cloning app... (${elapsedSec}s)`
+        : `Building update... (${elapsedSec}s)`;
+
   return (
     <div className="flex flex-col h-screen bg-zinc-950 text-zinc-100">
-      {/* Concise Header */}
-      <header className="h-13 border-b border-zinc-900 px-4 flex items-center justify-between gap-3 shrink-0">
+      {/* Clean Studio Top Bar */}
+      <header className="h-13 border-b border-zinc-800/80 px-4 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100"
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 px-2 py-1 rounded-md hover:bg-zinc-900"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Home
@@ -399,7 +489,9 @@ export function BuilderStudio() {
           <span className="text-zinc-800">/</span>
           <span className="text-sm font-medium truncate">{project?.name ?? "Loading..."}</span>
           {project && (
-            <span className="text-xs font-mono text-zinc-500">v{project.activeVersionNumber}</span>
+            <span className="text-xs font-mono text-zinc-500 bg-zinc-900 px-1.5 py-0.5 rounded">
+              v{project.activeVersionNumber}
+            </span>
           )}
         </div>
 
@@ -484,39 +576,53 @@ export function BuilderStudio() {
         </div>
       )}
 
-      {/* Clean 2-Pane Workspace */}
+      {/* Clean 2-Pane Studio */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
-        {/* Left Sidebar: Prompt + History */}
-        <aside className="lg:col-span-4 xl:col-span-3 border-r border-zinc-900 flex flex-col min-h-0">
-          <div className="p-4 border-b border-zinc-900 space-y-3">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (project) executePrompt(project.id, promptInput);
-              }}
-              className="space-y-2.5"
+        {/* Left Control Sidebar with 3 Simple Tabs */}
+        <aside className="lg:col-span-4 xl:col-span-3 border-r border-zinc-800/80 flex flex-col min-h-0 bg-zinc-950">
+          <div className="p-2.5 border-b border-zinc-800/80 grid grid-cols-3 gap-1">
+            <button
+              type="button"
+              onClick={() => setSidebarTab("ai")}
+              className={cn(
+                "py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition",
+                sidebarTab === "ai"
+                  ? "bg-zinc-800 text-zinc-100"
+                  : "text-zinc-400 hover:text-zinc-200",
+              )}
             >
-              <textarea
-                value={promptInput}
-                onChange={(e) => setPromptInput(e.target.value)}
-                rows={4}
-                placeholder="Describe what to build or change..."
-                className="w-full rounded-xl bg-zinc-900 border border-zinc-800 p-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500 resize-none"
-              />
-              <button
-                type="submit"
-                disabled={!project || isGenerating}
-                className="w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-1.5"
-              >
-                {isGenerating ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="w-3.5 h-3.5" />
-                )}
-                {isGenerating ? `Building (${elapsedSec}s)...` : "Generate"}
-              </button>
-            </form>
+              <Sparkles className="w-3.5 h-3.5" />
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => setSidebarTab("clone")}
+              className={cn(
+                "py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition",
+                sidebarTab === "clone"
+                  ? "bg-zinc-800 text-zinc-100"
+                  : "text-zinc-400 hover:text-zinc-200",
+              )}
+            >
+              <Globe className="w-3.5 h-3.5" />
+              Clone
+            </button>
+            <button
+              type="button"
+              onClick={() => setSidebarTab("versions")}
+              className={cn(
+                "py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition",
+                sidebarTab === "versions"
+                  ? "bg-zinc-800 text-zinc-100"
+                  : "text-zinc-400 hover:text-zinc-200",
+              )}
+            >
+              <History className="w-3.5 h-3.5" />
+              History
+            </button>
+          </div>
 
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {notice && (
               <p
                 className={cn(
@@ -530,78 +636,199 @@ export function BuilderStudio() {
               </p>
             )}
 
-            <button
-              type="button"
-              onClick={() => setShowUrlClone((s) => !s)}
-              className="text-[11px] text-zinc-500 hover:text-zinc-300 cursor-pointer"
-            >
-              {showUrlClone ? "Hide URL Cloner" : "+ Clone from public URL"}
-            </button>
-
-            {showUrlClone && (
-              <form onSubmit={handleCloneUrl} className="flex gap-2">
-                <input
-                  type="text"
-                  value={cloneUrl}
-                  onChange={(e) => setCloneUrl(e.target.value)}
-                  placeholder="https://example.com"
-                  className="flex-1 min-w-0 rounded-md bg-zinc-900 border border-zinc-800 px-2.5 py-1.5 text-xs"
-                />
-                <button
-                  type="submit"
-                  disabled={!project || isCloningUrl}
-                  className="px-2.5 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-xs cursor-pointer"
+            {sidebarTab === "ai" && (
+              <div className="space-y-4">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (project) executePrompt(project.id, promptInput);
+                  }}
+                  className="space-y-2.5"
                 >
-                  {isCloningUrl ? "..." : "Clone"}
-                </button>
-              </form>
-            )}
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-4 space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              Versions
-            </div>
-            {(project?.versions ?? [])
-              .slice()
-              .reverse()
-              .map((snap) => {
-                const isActive = snap.versionNumber === project?.activeVersionNumber;
-                return (
-                  <div
-                    key={snap.versionNumber}
-                    className={cn(
-                      "rounded-lg border p-2.5 text-xs flex items-center justify-between gap-2",
-                      isActive
-                        ? "border-indigo-500/50 bg-indigo-950/20"
-                        : "border-zinc-900 bg-zinc-900/40",
-                    )}
+                  <label className="text-xs font-medium text-zinc-300 block">
+                    Describe what to change or add
+                  </label>
+                  <textarea
+                    value={promptInput}
+                    onChange={(e) => setPromptInput(e.target.value)}
+                    rows={4}
+                    placeholder="e.g. Change hero title, add interactive FAQ and working pricing switch..."
+                    className="w-full rounded-xl bg-zinc-900 border border-zinc-800 p-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500 resize-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!project || busyMode !== null}
+                    className="w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-1.5"
                   >
-                    <div className="min-w-0">
-                      <span className="font-mono text-zinc-200 mr-1.5">
-                        v{snap.versionNumber}
-                      </span>
-                      <span className="text-zinc-400 truncate block">{snap.summary}</span>
-                    </div>
-                    {!isActive && (
-                      <button
-                        type="button"
-                        onClick={() => handleRestoreVersion(snap.versionNumber)}
-                        className="shrink-0 text-[11px] text-indigo-400 hover:text-indigo-300 inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        Restore
-                      </button>
+                    {busyMode === "ai" ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
                     )}
+                    {busyMode === "ai" ? `Updating (${elapsedSec}s)...` : "Apply Changes"}
+                  </button>
+                </form>
+
+                <div className="space-y-1.5 pt-2 border-t border-zinc-900">
+                  <div className="text-[11px] text-zinc-500 font-medium">Quick improvements</div>
+                  {POLISH_SHORTCUTS.map((tip) => (
+                    <button
+                      key={tip}
+                      type="button"
+                      disabled={!project || busyMode !== null}
+                      onClick={() => setPromptInput(tip)}
+                      className="w-full text-left text-[11px] px-2.5 py-2 rounded-lg bg-zinc-900/60 hover:bg-zinc-900 border border-zinc-800/80 text-zinc-300 cursor-pointer transition"
+                    >
+                      {tip}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {sidebarTab === "clone" && (
+              <div className="space-y-5">
+                {/* Clone Website URL Box */}
+                <form
+                  onSubmit={handleCloneWebsite}
+                  className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 space-y-2.5"
+                >
+                  <div className="text-xs font-semibold text-sky-300 flex items-center gap-1.5">
+                    <Globe className="w-3.5 h-3.5" />
+                    Clone Website URL
                   </div>
-                );
-              })}
+                  <input
+                    type="text"
+                    value={cloneUrl}
+                    onChange={(e) => setCloneUrl(e.target.value)}
+                    placeholder="https://example.com"
+                    className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-sky-500"
+                  />
+                  <input
+                    type="text"
+                    value={cloneUrlTweaks}
+                    onChange={(e) => setCloneUrlTweaks(e.target.value)}
+                    placeholder="Optional tweaks..."
+                    className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-sky-500"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <select
+                      aria-label="Clone mode"
+                      value={cloneUrlMode}
+                      onChange={(e) => setCloneUrlMode(e.target.value as "ai" | "blueprint")}
+                      className="rounded-md bg-zinc-950 border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300"
+                    >
+                      <option value="ai">AI Full Replica</option>
+                      <option value="blueprint">Fast Structure</option>
+                    </select>
+                    <button
+                      type="submit"
+                      disabled={!project || busyMode !== null}
+                      className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                    >
+                      {busyMode === "clone_url" ? `Cloning (${elapsedSec}s)` : "Clone Site"}
+                    </button>
+                  </div>
+                </form>
+
+                {/* Separate Clone App Box */}
+                <form
+                  onSubmit={handleCloneApp}
+                  className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 space-y-2.5"
+                >
+                  <div className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
+                    <AppWindow className="w-3.5 h-3.5" />
+                    Clone App
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {APP_CLONE_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => setCloneAppTarget(preset.name)}
+                        className={cn(
+                          "text-[10px] px-2 py-0.5 rounded border cursor-pointer",
+                          cloneAppTarget === preset.name
+                            ? "border-indigo-500 bg-indigo-600/20 text-indigo-200"
+                            : "border-zinc-800 bg-zinc-950 text-zinc-400",
+                        )}
+                      >
+                        {preset.name}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={cloneAppTarget}
+                    onChange={(e) => setCloneAppTarget(e.target.value)}
+                    placeholder="App name or URL (e.g. Trello)"
+                    className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500"
+                  />
+                  <input
+                    type="text"
+                    value={cloneAppTweaks}
+                    onChange={(e) => setCloneAppTweaks(e.target.value)}
+                    placeholder="Optional features..."
+                    className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!project || busyMode !== null}
+                    className="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                  >
+                    {busyMode === "clone_app" ? `Cloning App (${elapsedSec}s)` : "Clone App"}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {sidebarTab === "versions" && (
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Saved Versions
+                </div>
+                {(project?.versions ?? [])
+                  .slice()
+                  .reverse()
+                  .map((snap) => {
+                    const isActive = snap.versionNumber === project?.activeVersionNumber;
+                    return (
+                      <div
+                        key={snap.versionNumber}
+                        className={cn(
+                          "rounded-lg border p-2.5 text-xs flex items-center justify-between gap-2",
+                          isActive
+                            ? "border-indigo-500/50 bg-indigo-950/20"
+                            : "border-zinc-900 bg-zinc-900/40",
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <span className="font-mono text-zinc-200 mr-1.5">
+                            v{snap.versionNumber}
+                          </span>
+                          <span className="text-zinc-400 truncate block">{snap.summary}</span>
+                        </div>
+                        {!isActive && (
+                          <button
+                            type="button"
+                            onClick={() => handleRestoreVersion(snap.versionNumber)}
+                            className="shrink-0 text-[11px] text-indigo-400 hover:text-indigo-300 inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            Restore
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
           </div>
         </aside>
 
         {/* Right Canvas: Preview | Code */}
         <section className="lg:col-span-8 xl:col-span-9 flex flex-col min-h-0 bg-zinc-900/20">
-          <div className="h-11 border-b border-zinc-900 px-4 flex items-center justify-between bg-zinc-950">
+          <div className="h-11 border-b border-zinc-800/80 px-4 flex items-center justify-between bg-zinc-950">
             <div className="inline-flex p-0.5 rounded-lg bg-zinc-900 border border-zinc-800">
               <button
                 type="button"
@@ -612,7 +839,7 @@ export function BuilderStudio() {
                 )}
               >
                 <Eye className="w-3.5 h-3.5" />
-                Preview
+                Live Preview
               </button>
               <button
                 type="button"
@@ -674,12 +901,10 @@ export function BuilderStudio() {
 
           {canvasTab === "preview" ? (
             <div className="relative flex-1 p-4 flex items-center justify-center overflow-auto">
-              {isGenerating && (
+              {busyMode !== null && (
                 <div className="absolute inset-4 z-10 rounded-xl bg-zinc-950/85 backdrop-blur-sm border border-indigo-500/40 flex flex-col items-center justify-center gap-2.5 text-center p-6">
                   <Loader2 className="w-7 h-7 text-indigo-400 animate-spin" />
-                  <div className="text-sm font-medium text-zinc-100">
-                    Generating your system... ({elapsedSec}s)
-                  </div>
+                  <div className="text-sm font-medium text-zinc-100">{busyLabel}</div>
                 </div>
               )}
               <iframe
@@ -745,7 +970,7 @@ export function BuilderStudio() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setShowNewFileInput(true)}
+                    onClick={() => setShowNewFileNameInput(true)}
                     title="Add file"
                     className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
                   >

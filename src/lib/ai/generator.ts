@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  buildClonedFilesFromBlueprint,
+  type ExtractedPageBlueprint,
+} from "@/lib/cloner/extract";
 import { getActiveGeminiModel } from "@/lib/db/config";
 import { ProjectFileSchema, type ProjectFile } from "@/lib/validation/project";
 
@@ -28,9 +32,9 @@ const RETRYABLE_STATUS_CODES = new Set([400, 404, 429, 500, 502, 503, 504]);
 
 function getModelTimeoutMs(modelName: string): number {
   if (modelName === "gemma-4-26b-a4b-it" || modelName.includes("lite")) {
-    return 45_000;
+    return 32_000;
   }
-  return 65_000;
+  return 45_000;
 }
 
 function inferFileLanguage(path: string): ProjectFile["language"] {
@@ -758,4 +762,109 @@ export async function generateProjectFiles(
 
   console.warn("All Google AI models unavailable, using local fallback:", lastError);
   return runLocalBuilderEngine(prompt, currentFiles, "[Cloud AI busy — Local Fallback]");
+}
+
+/**
+ * Builds a structured AI synthesis prompt from an extracted public webpage blueprint
+ * so the model replicates both the visual interface and working client-side behavior.
+ */
+export function buildWebsiteClonePrompt(
+  bp: ExtractedPageBlueprint,
+  customInstruction?: string,
+): string {
+  const sectionText = bp.sections
+    .slice(0, 6)
+    .map(
+      (s, i) =>
+        `${i + 1}. ${s.heading}${s.paragraphs.length ? ` — ${s.paragraphs.join(" ")}` : ""}${
+          s.items.length ? ` [Items: ${s.items.join(", ")}]` : ""
+        }`,
+    )
+    .join("\n");
+
+  const formText = bp.forms
+    .map((f) => `Inputs: [${f.inputs.join(", ")}], Submit: "${f.submitLabel}"`)
+    .join("; ");
+
+  return [
+    `Clone the visual design, layout structure, color scheme, and interactive behavior of the website ${bp.sourceUrl} into a clean standalone website.`,
+    `Title: ${bp.title}`,
+    `Description: ${bp.description}`,
+    `Theme Palette: background=${bp.theme.backgroundColor}, surface=${bp.theme.surfaceColor}, text=${bp.theme.textColor}, accent=${bp.theme.accentColor}, darkMode=${bp.theme.isDark}`,
+    `Nav Links: ${bp.links.join(", ") || "Home, Features, Pricing, Contact"}`,
+    `Primary Buttons: ${bp.buttons.join(", ") || "Get Started"}`,
+    formText ? `Forms: ${formText}` : "",
+    sectionText ? `Sections:\n${sectionText}` : "",
+    bp.rawStructureSnippet
+      ? `Source Content Snapshot:\n${bp.rawStructureSnippet.slice(0, 2200)}`
+      : "",
+    customInstruction?.trim()
+      ? `User Customization Request: ${customInstruction.trim()}`
+      : "",
+    "Requirements: Recreate the layout and style closely, make all navigation, search/filter controls, tabs, buttons, and forms genuinely working in vanilla JavaScript (with local state), avoid broken external relative URLs, and do not hardcode any API secrets.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/**
+ * Clones an extracted webpage blueprint using Cloud AI for high-fidelity UI & interactivity,
+ * falling back seamlessly to deterministic blueprint reconstruction if Cloud AI is unavailable.
+ */
+export async function cloneWebsiteWithAi(
+  bp: ExtractedPageBlueprint,
+  customInstruction?: string,
+): Promise<GenerationResult> {
+  const baselineFiles = buildClonedFilesFromBlueprint(bp);
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return {
+      files: baselineFiles,
+      summary: `Cloned interface & interactive layout from ${new URL(bp.sourceUrl).hostname}`,
+      modelName: "cloner-blueprint-v2",
+      mode: "local_engine",
+      inputTokens: 0,
+      outputTokens: 0,
+      creditsCharged: 5,
+    };
+  }
+
+  const clonePrompt = buildWebsiteClonePrompt(bp, customInstruction);
+  try {
+    const aiResult = await generateProjectFiles(clonePrompt, []);
+    // Preserve authentic cloned output unless AI dropped to local generic template
+    if (aiResult.mode === "gemini" && aiResult.files.length > 0) {
+      return aiResult;
+    }
+  } catch {
+    // Fall back deterministically to the rich blueprint clone below
+  }
+
+  return {
+    files: baselineFiles,
+    summary: `Cloned interface & working layout from ${new URL(bp.sourceUrl).hostname}`,
+    modelName: "cloner-blueprint-v2",
+    mode: "local_engine",
+    inputTokens: Math.ceil(clonePrompt.length / 4),
+    outputTokens: 250,
+    creditsCharged: 5,
+  };
+}
+
+/**
+ * Generates a working interactive web application clone from an app target description or preset.
+ */
+export async function cloneAppWithAi(
+  appNameOrPrompt: string,
+  customInstruction?: string,
+): Promise<GenerationResult> {
+  const fullPrompt = [
+    appNameOrPrompt.trim(),
+    customInstruction?.trim() ? `Extra requirements: ${customInstruction.trim()}` : "",
+    "Build a complete, genuinely interactive web application UI (working state updates, search/filters, modals/drawers, add/edit/delete actions, and localStorage persistence).",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return generateProjectFiles(fullPrompt, []);
 }

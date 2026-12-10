@@ -2,7 +2,12 @@ import crypto from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { generateProjectFiles } from "@/lib/ai/generator";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
-import { clonePublicUrlToFiles } from "@/lib/cloner/extract";
+import {
+  executeAppClone,
+  executeWebsiteClone,
+  type AppCloneOptions,
+  type WebsiteCloneOptions,
+} from "@/lib/cloner/clone-runner";
 import { buildAiChargeEntry, canSpendCredits } from "@/lib/credits/ledger";
 import type {
   AiRunRecord,
@@ -883,7 +888,8 @@ export async function pgCloneUrlIntoProject(
   workspaceIdOrSlug: string,
   role: WorkspaceRole,
   actorId: string,
-): Promise<{ project: ProjectRecord; sourceTitle: string }> {
+  options?: WebsiteCloneOptions,
+): Promise<{ project: ProjectRecord; sourceTitle: string; mode: "gemini" | "local_engine" }> {
   assertWorkspacePermission(role, "project:edit");
   const prisma = getPrismaClient();
   const ws = await resolveWorkspace(workspaceIdOrSlug);
@@ -897,7 +903,7 @@ export async function pgCloneUrlIntoProject(
   });
   if (!existing) throw new Error("Project not found.");
 
-  const { blueprint, files } = await clonePublicUrlToFiles(rawUrl);
+  const cloned = await executeWebsiteClone(rawUrl, options);
   const nextNumber =
     existing.versions.reduce((max, v) => Math.max(max, v.versionNumber), 0) + 1;
 
@@ -906,9 +912,9 @@ export async function pgCloneUrlIntoProject(
       data: {
         projectId: existing.id,
         versionNumber: nextNumber,
-        summary: `Cloned URL: ${new URL(blueprint.sourceUrl).hostname}`,
+        summary: cloned.summary,
         snapshotStorageKey: `pg://${existing.id}/v${nextNumber}`,
-        filesJson: files as unknown as Prisma.InputJsonValue,
+        filesJson: cloned.files as unknown as Prisma.InputJsonValue,
         createdById: actor.id,
       },
     });
@@ -926,14 +932,82 @@ export async function pgCloneUrlIntoProject(
         action: "project.url_cloned",
         resourceType: "project",
         resourceId: existing.id,
-        summary: `Cloned layout from ${blueprint.sourceUrl} into v${nextNumber}`,
+        summary: `Cloned layout from ${cloned.sourceUrl ?? rawUrl} into v${nextNumber}`,
       },
     });
 
     return saved;
   });
 
-  return { project: mapProjectRecord(updated), sourceTitle: blueprint.title };
+  return {
+    project: mapProjectRecord(updated),
+    sourceTitle: cloned.sourceTitle,
+    mode: cloned.mode,
+  };
+}
+
+export async function pgCloneAppIntoProject(
+  projectId: string,
+  appTarget: string,
+  workspaceIdOrSlug: string,
+  role: WorkspaceRole,
+  actorId: string,
+  options?: AppCloneOptions,
+): Promise<{ project: ProjectRecord; sourceTitle: string; mode: "gemini" | "local_engine" }> {
+  assertWorkspacePermission(role, "project:edit");
+  const prisma = getPrismaClient();
+  const ws = await resolveWorkspace(workspaceIdOrSlug);
+  const actor = await resolveActor(actorId);
+
+  if (!isUuid(projectId)) throw new Error("Project not found.");
+
+  const existing = await prisma.project.findFirst({
+    where: { id: projectId, workspaceId: ws.id, deletedAt: null },
+    include: { versions: true },
+  });
+  if (!existing) throw new Error("Project not found.");
+
+  const cloned = await executeAppClone(appTarget, options);
+  const nextNumber =
+    existing.versions.reduce((max, v) => Math.max(max, v.versionNumber), 0) + 1;
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const ver = await tx.projectVersion.create({
+      data: {
+        projectId: existing.id,
+        versionNumber: nextNumber,
+        summary: cloned.summary,
+        snapshotStorageKey: `pg://${existing.id}/v${nextNumber}`,
+        filesJson: cloned.files as unknown as Prisma.InputJsonValue,
+        createdById: actor.id,
+      },
+    });
+
+    const saved = await tx.project.update({
+      where: { id: existing.id },
+      data: { activeVersionId: ver.id },
+      include: { versions: true },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        workspaceId: ws.id,
+        actorId: actor.id,
+        action: "project.app_cloned",
+        resourceType: "project",
+        resourceId: existing.id,
+        summary: `Cloned app "${cloned.sourceTitle}" into v${nextNumber}`,
+      },
+    });
+
+    return saved;
+  });
+
+  return {
+    project: mapProjectRecord(updated),
+    sourceTitle: cloned.sourceTitle,
+    mode: cloned.mode,
+  };
 }
 
 export async function pgRemixPublicProject(

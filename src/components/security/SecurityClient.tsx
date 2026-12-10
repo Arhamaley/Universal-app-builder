@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, CheckCircle2, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { TopNav } from "@/components/layout/TopNav";
 import { scanFilesForSecrets } from "@/lib/preview/bundler";
 
 interface HealthPayload {
@@ -51,24 +51,18 @@ export function SecurityClient() {
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <header className="h-14 border-b border-zinc-900 px-6 flex items-center justify-between">
-        <div className="flex items-center gap-3 text-sm">
-          <Link href="/" className="text-zinc-400 hover:text-zinc-100 inline-flex items-center gap-1 text-xs">
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Home
-          </Link>
-          <span className="text-zinc-800">/</span>
-          <span className="font-medium flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            Security
-          </span>
-        </div>
-        <span className="text-xs text-zinc-400">
-          {health ? `${health.storageMode} • ${health.aiModel}` : "Checking..."}
-        </span>
-      </header>
+      <TopNav activePath="/security" />
 
       <main className="max-w-3xl mx-auto p-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-xl font-semibold flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-emerald-400" />
+            Security
+          </h1>
+          <span className="text-xs text-zinc-400">
+            {health ? `${health.storageMode} • ${health.aiModel}` : "Checking..."}
+          </span>
+        </div>
         <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/30 p-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {CONTROLS.map((item) => (
             <div key={item} className="text-xs text-zinc-300 flex items-center gap-2">

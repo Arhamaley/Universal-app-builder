@@ -30,6 +30,14 @@ describe("preview bundler and secret scanner", () => {
     expect(html).toContain("body { color: #111; }");
   });
 
+  it("escapes closing script tags inside bundled javascript", () => {
+    const html = buildSandboxedPreviewHtml([
+      { path: "index.html", language: "html", content: "<html><head></head><body></body></html>" },
+      { path: "app.js", language: "ts", content: 'const str = "<script>ok</script>";' },
+    ]);
+    expect(html).toContain("<\\/script>");
+  });
+
   it("detects leaked secret keys in project files", () => {
     const findings = scanFilesForSecrets([
       {

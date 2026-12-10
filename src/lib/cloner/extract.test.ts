@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  APP_CLONE_PRESETS,
   buildClonedFilesFromBlueprint,
   clonePublicUrlToFiles,
   extractBlueprintFromHtml,
+  findAppPreset,
 } from "./extract";
 
 describe("URL layout cloner", () => {
@@ -35,6 +37,39 @@ describe("URL layout cloner", () => {
     expect(files).toHaveLength(3);
     expect(files[0]?.content).toContain("Ship Apps in Minutes");
     expect(files[0]?.content).toContain("Built for Teams");
+  });
+
+  it("extracts theme colors, sections, and forms and resolves app presets", () => {
+    const html = `<!DOCTYPE html>
+    <html>
+      <head>
+        <title>Nova Studio</title>
+        <meta name="theme-color" content="#10b981" />
+        <style>body { background-color: #09090b; color: #ffffff; }</style>
+      </head>
+      <body>
+        <section>
+          <h2>Interactive Features</h2>
+          <p>Create real-time dashboards and shareable prototypes in seconds.</p>
+          <ul><li>Instant Preview</li><li>Code Export</li></ul>
+        </section>
+        <form><input placeholder="Work email" /><button>Join Beta</button></form>
+      </body>
+    </html>`;
+
+    const bp = extractBlueprintFromHtml("https://nova.example.com", html);
+    expect(bp.theme.isDark).toBe(true);
+    expect(bp.theme.accentColor).toBe("#10b981");
+    expect(bp.sections[0]?.heading).toBe("Interactive Features");
+    expect(bp.forms[0]?.submitLabel).toBe("Join Beta");
+
+    const files = buildClonedFilesFromBlueprint(bp);
+    expect(files[0]?.content).toContain("Join Beta");
+    expect(files[1]?.content).toContain("#10b981");
+    expect(files[2]?.content).toContain("clone-form");
+
+    expect(APP_CLONE_PRESETS.length).toBeGreaterThanOrEqual(5);
+    expect(findAppPreset("spotify")?.id).toBe("spotify");
   });
 
   it("blocks private/SSRF URLs before making any network request", async () => {

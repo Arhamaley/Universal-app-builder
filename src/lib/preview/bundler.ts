@@ -87,7 +87,7 @@ export function buildSandboxedPreviewHtml(files: readonly ProjectFile[]): string
 
   const safeStyleTag = cssContent ? `<style>\n${cssContent}\n</style>` : "";
   const safeScriptTag = jsContent
-    ? `<script>\ntry {\n${jsContent}\n} catch (err) { console.error("Preview runtime error:", err); }\n</script>`
+    ? `<script>\ntry {\n${jsContent.replace(/<\/script/gi, "<\\/script")}\n} catch (err) { console.error("Preview runtime error:", err); }\n</script>`
     : "";
 
   const headInjection = `${SANDBOX_STORAGE_SHIM}\n${safeStyleTag}`;

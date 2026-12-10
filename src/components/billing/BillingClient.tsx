@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Coins, Sparkles } from "lucide-react";
+import { Coins, Sparkles } from "lucide-react";
+import { TopNav } from "@/components/layout/TopNav";
 import { cn } from "@/lib/utils";
 
 interface LedgerItem {
@@ -78,19 +78,16 @@ export function BillingClient() {
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <header className="h-14 border-b border-zinc-900 px-6 flex items-center justify-between">
-        <div className="flex items-center gap-3 text-sm">
-          <Link href="/" className="text-zinc-400 hover:text-zinc-100 inline-flex items-center gap-1 text-xs">
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Home
-          </Link>
-          <span className="text-zinc-800">/</span>
-          <span className="font-medium">Billing &amp; Credits</span>
-        </div>
-        <span className="text-xs text-zinc-400">Role: {data?.session.role ?? "..."}</span>
-      </header>
+      <TopNav
+        activePath="/billing"
+        creditBalance={data?.creditBalance}
+      />
 
       <main className="max-w-4xl mx-auto p-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-xl font-semibold">Billing &amp; Credits</h1>
+          <span className="text-xs text-zinc-400">Role: {data?.session.role ?? "..."}</span>
+        </div>
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="text-xs text-zinc-400">

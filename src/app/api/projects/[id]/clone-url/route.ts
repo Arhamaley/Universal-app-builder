@@ -6,6 +6,8 @@ import { checkRateLimit } from "@/lib/security/rate-limit";
 
 const CloneUrlBodySchema = z.object({
   url: z.string().trim().min(1, "Please enter a public URL.").max(2048),
+  mode: z.enum(["ai", "blueprint"]).optional(),
+  customInstruction: z.string().trim().max(1000).optional(),
 });
 
 export async function POST(
@@ -49,6 +51,10 @@ export async function POST(
       session.role,
       undefined,
       session.userId,
+      {
+        mode: parsed.data.mode,
+        customInstruction: parsed.data.customInstruction,
+      },
     );
     return NextResponse.json(result);
   } catch (error) {

@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Trash2, UserPlus } from "lucide-react";
+import { Trash2, UserPlus } from "lucide-react";
+import { TopNav } from "@/components/layout/TopNav";
 import type { WorkspaceRole } from "@/lib/validation/project";
 
 interface MemberItem {
@@ -108,19 +108,13 @@ export function TeamClient() {
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <header className="h-14 border-b border-zinc-900 px-6 flex items-center justify-between">
-        <div className="flex items-center gap-3 text-sm">
-          <Link href="/" className="text-zinc-400 hover:text-zinc-100 inline-flex items-center gap-1 text-xs">
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Home
-          </Link>
-          <span className="text-zinc-800">/</span>
-          <span className="font-medium">Team</span>
-        </div>
-        <span className="text-xs text-zinc-400">Role: {activeRole}</span>
-      </header>
+      <TopNav activePath="/team" />
 
       <main className="max-w-3xl mx-auto p-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-xl font-semibold">Team Members</h1>
+          <span className="text-xs text-zinc-400">Role: {activeRole}</span>
+        </div>
         <form
           onSubmit={handleInvite}
           className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 flex flex-col sm:flex-row gap-2.5"
