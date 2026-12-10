@@ -13,7 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { TopNav } from "@/components/layout/TopNav";
-import { APP_CLONE_PRESETS } from "@/lib/cloner/extract";
+import { APP_CLONE_PRESETS } from "@/lib/cloner/presets";
 import { STARTER_TEMPLATES } from "@/lib/templates/catalog";
 import { cn } from "@/lib/utils";
 

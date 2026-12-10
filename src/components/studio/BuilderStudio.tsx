@@ -25,7 +25,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { APP_CLONE_PRESETS } from "@/lib/cloner/extract";
+import { APP_CLONE_PRESETS } from "@/lib/cloner/presets";
 import { buildSandboxedPreviewHtml, scanFilesForSecrets } from "@/lib/preview/bundler";
 import { STARTER_TEMPLATES } from "@/lib/templates/catalog";
 import { cn } from "@/lib/utils";
