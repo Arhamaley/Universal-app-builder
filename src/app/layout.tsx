@@ -15,9 +15,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Universal App Builder — AI SaaS Platform",
+  title: "Universal App Builder — Clone & Generate Websites and Apps",
   description:
-    "Build, clone, preview safely, and ship web applications with AI-assisted development.",
+    "Clone existing websites by URL, recreate interactive apps, or generate complete systems from a single prompt.",
 };
 
 export default function RootLayout({
@@ -28,9 +28,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-zinc-950 text-zinc-100">
+      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">
         {children}
         <Suspense fallback={null}>
           <AiChatbot />

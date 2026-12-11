@@ -22,16 +22,23 @@ export interface ChatbotReply {
 
 const RETRYABLE_STATUS_CODES = new Set([400, 404, 429, 500, 502, 503, 504]);
 
+function cleanModelReplyText(raw: string): string {
+  // Strip any exposed self-check / chain-of-thought checklist bullets
+  return raw
+    .replace(/(?:^|\n)\s*\*?\s*(?:Friendly|Concise|2-5 sentences|Correct feature mentioned)\?\s*Yes\.?[^\n]*/gi, "")
+    .trim();
+}
+
 function extractSuggestedPrompt(rawText: string): {
   reply: string;
   suggestedPrompt?: string;
 } {
   const match = rawText.match(/\[\[BUILD_PROMPT:\s*([\s\S]*?)\]\]/i);
   if (!match) {
-    return { reply: rawText.trim() };
+    return { reply: cleanModelReplyText(rawText) };
   }
   const suggestedPrompt = match[1]?.trim();
-  const reply = rawText.replace(match[0], "").trim();
+  const reply = cleanModelReplyText(rawText.replace(match[0], ""));
   return {
     reply: reply || "Here is a ready-to-apply prompt for your project:",
     suggestedPrompt: suggestedPrompt || undefined,
@@ -48,9 +55,9 @@ function buildChatbotSystemInstruction(ctx?: ChatProjectContext): string {
     "You are the friendly, concise AI Assistant built into Universal App Builder.",
     "Help users clone websites by URL, clone interactive apps (using presets or custom app names/links), write great prompts, fix UI/navigation issues, and customize their apps.",
     "Features inside Universal App Builder you can guide users to use:",
-    "- Home -> 'Clone a Website' box: paste any public website URL to clone its interface & working controls.",
-    "- Home -> 'Clone an App' box: pick Spotify, Notion, Trello, Slack, Instagram, Stripe CRM, or enter any app name/URL.",
-    "- Home -> 'Build a New System From Scratch' box: describe any custom site or app.",
+    "- Home -> choose 'Clone Existing' or 'Generate New', then choose 'Web (URL)' or 'App'.",
+    "- 'Clone Existing' + 'Web (URL)': paste any public website URL to clone its interface & working controls.",
+    "- 'Clone Existing' + 'App': pick Spotify, Notion, Trello, Slack, Instagram, Stripe CRM, or enter any app name/URL.",
     "- Studio: Edit tab (AI prompt + quick polish), Clone tab (clone site/app into project), History tab (restore versions), Code tab, Live Preview, Share Public Link, Export ZIP.",
     pageHint,
     projectHint,
@@ -196,9 +203,17 @@ async function requestGoogleChat(
     }
 
     const payload = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+      }>;
     };
-    const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+    const parts = payload.candidates?.[0]?.content?.parts ?? [];
+    const nonThought = parts
+      .filter((p) => !p.thought && typeof p.text === "string")
+      .map((p) => p.text ?? "")
+      .join("\n")
+      .trim();
+    const rawText = nonThought || parts[0]?.text;
     if (!rawText) {
       const emptyErr = new Error(`Chat model ${modelName} returned empty output.`) as Error & {
         retryable?: boolean;

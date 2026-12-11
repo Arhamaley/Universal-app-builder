@@ -30,7 +30,7 @@ export function RemixButton({ projectId }: { projectId: string }) {
       type="button"
       disabled={busy}
       onClick={handleRemix}
-      className="inline-flex items-center gap-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded-md transition disabled:opacity-50 cursor-pointer"
+      className="inline-flex items-center gap-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg transition disabled:opacity-50 cursor-pointer"
     >
       <GitFork className="w-3.5 h-3.5" />
       {busy ? "Remixing..." : "Remix in Studio"}

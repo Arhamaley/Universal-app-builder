@@ -76,6 +76,7 @@ export function BuilderStudio() {
   const templateParam = searchParams.get("template");
   const autoPromptParam = searchParams.get("autoprompt");
 
+  const [projectsList, setProjectsList] = useState<ProjectRecord[]>([]);
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [creditBalance, setCreditBalance] = useState<number>(100);
   const [draftFiles, setDraftFiles] = useState<ProjectFile[]>([]);
@@ -110,6 +111,15 @@ export function BuilderStudio() {
 
     async function bootstrap() {
       try {
+        const listRes = await fetch("/api/projects");
+        const listData = (await listRes.json()) as {
+          projects?: ProjectRecord[];
+          creditBalance?: number;
+        };
+        if (active && listData.projects) {
+          setProjectsList(listData.projects);
+        }
+
         if (projectParam) {
           const res = await fetch(`/api/projects/${encodeURIComponent(projectParam)}`);
           const data = (await res.json()) as {
@@ -150,11 +160,6 @@ export function BuilderStudio() {
           }
         }
 
-        const listRes = await fetch("/api/projects");
-        const listData = (await listRes.json()) as {
-          projects?: ProjectRecord[];
-          creditBalance?: number;
-        };
         const first = listData.projects?.[0];
         if (active && first) {
           setProject(first);
@@ -185,6 +190,11 @@ export function BuilderStudio() {
 
   const applyUpdatedProject = useCallback((updated: ProjectRecord, okMessage: string) => {
     setProject(updated);
+    setProjectsList((prev) =>
+      prev.some((p) => p.id === updated.id)
+        ? prev.map((p) => (p.id === updated.id ? updated : p))
+        : [updated, ...prev],
+    );
     const activeVer =
       updated.versions.find((v) => v.versionNumber === updated.activeVersionNumber) ??
       updated.versions[updated.versions.length - 1];
@@ -501,21 +511,40 @@ export function BuilderStudio() {
         : `Building update... (${elapsedSec}s)`;
 
   return (
-    <div className="flex flex-col h-screen bg-zinc-950 text-zinc-100">
-      {/* Clean Studio Top Bar */}
-      <header className="h-13 border-b border-zinc-800/80 px-4 flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="flex flex-col h-screen bg-slate-50 text-slate-900">
+      {/* Crisp Solid White Studio Top Bar */}
+      <header className="h-13 border-b border-slate-200 bg-white px-4 flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 px-2 py-1 rounded-md hover:bg-zinc-900"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Home
+            New
           </Link>
-          <span className="text-zinc-800">/</span>
-          <span className="text-sm font-medium truncate">{project?.name ?? "Loading..."}</span>
+          <span className="text-slate-300">/</span>
+
+          {projectsList.length > 1 && project ? (
+            <select
+              aria-label="Select project"
+              value={project.id}
+              onChange={(e) => router.push(`/studio?project=${e.target.value}`)}
+              className="max-w-[200px] rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-900 focus:outline-none focus:border-blue-600"
+            >
+              {projectsList.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-sm font-medium text-slate-900 truncate">
+              {project?.name ?? "Loading..."}
+            </span>
+          )}
+
           {project && (
-            <span className="text-xs font-mono text-zinc-500 bg-zinc-900 px-1.5 py-0.5 rounded">
+            <span className="text-[11px] font-mono text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">
               v{project.activeVersionNumber}
             </span>
           )}
@@ -524,7 +553,7 @@ export function BuilderStudio() {
         <div className="flex items-center gap-2">
           <Link
             href="/billing"
-            className="hidden sm:inline-flex items-center gap-1 text-xs text-amber-300 px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800"
+            className="hidden sm:inline-flex items-center gap-1 text-xs text-amber-800 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 font-medium"
           >
             <Coins className="w-3 h-3" />
             {creditBalance}
@@ -536,10 +565,10 @@ export function BuilderStudio() {
                 type="button"
                 onClick={handleToggleVisibility}
                 className={cn(
-                  "inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border cursor-pointer",
+                  "inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer transition",
                   project.visibility === "public"
-                    ? "border-emerald-800 bg-emerald-950/40 text-emerald-300"
-                    : "border-zinc-800 bg-zinc-900 text-zinc-300",
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
                 )}
               >
                 {project.visibility === "public" ? (
@@ -554,7 +583,7 @@ export function BuilderStudio() {
                 <Link
                   href={`/p/${project.id}`}
                   target="_blank"
-                  className="inline-flex items-center gap-1 text-xs text-indigo-400 hover:text-indigo-300 px-1.5"
+                  className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 px-1.5 font-medium"
                 >
                   Open
                   <ExternalLink className="w-3 h-3" />
@@ -563,7 +592,7 @@ export function BuilderStudio() {
 
               <a
                 href={`/api/projects/${project.id}/export`}
-                className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200"
+                className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium transition"
               >
                 <Download className="w-3 h-3" />
                 Export
@@ -573,7 +602,7 @@ export function BuilderStudio() {
                 <button
                   type="button"
                   onClick={handleDeleteProject}
-                  className="text-xs bg-rose-600 text-white px-2.5 py-1 rounded-md cursor-pointer"
+                  className="text-xs bg-rose-600 text-white px-2.5 py-1.5 rounded-lg cursor-pointer"
                 >
                   Confirm Delete
                 </button>
@@ -582,7 +611,7 @@ export function BuilderStudio() {
                   type="button"
                   onClick={() => setConfirmDelete(true)}
                   title="Delete project"
-                  className="p-1.5 text-zinc-500 hover:text-rose-400 cursor-pointer"
+                  className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -593,8 +622,8 @@ export function BuilderStudio() {
       </header>
 
       {secretFindings.length > 0 && (
-        <div className="bg-amber-950/60 border-b border-amber-800/60 px-4 py-1.5 text-xs text-amber-200 flex items-center gap-2">
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-xs text-amber-900 flex items-center gap-2">
+          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
           <span>
             Secret detected in <code className="font-mono">{secretFindings[0].path}</code> — remove
             before exporting.
@@ -604,17 +633,17 @@ export function BuilderStudio() {
 
       {/* Clean 2-Pane Studio */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
-        {/* Left Control Sidebar with 3 Simple Tabs */}
-        <aside className="lg:col-span-4 xl:col-span-3 border-r border-zinc-800/80 flex flex-col min-h-0 bg-zinc-950">
-          <div className="p-2.5 border-b border-zinc-800/80 grid grid-cols-3 gap-1">
+        {/* Left Control Sidebar */}
+        <aside className="lg:col-span-4 xl:col-span-3 border-r border-slate-200 flex flex-col min-h-0 bg-white">
+          <div className="p-2.5 border-b border-slate-200 grid grid-cols-3 gap-1 bg-slate-50">
             <button
               type="button"
               onClick={() => setSidebarTab("ai")}
               className={cn(
                 "py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition",
                 sidebarTab === "ai"
-                  ? "bg-zinc-800 text-zinc-100"
-                  : "text-zinc-400 hover:text-zinc-200",
+                  ? "bg-white text-slate-900 border border-slate-200 shadow-xs"
+                  : "text-slate-500 hover:text-slate-900",
               )}
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -626,8 +655,8 @@ export function BuilderStudio() {
               className={cn(
                 "py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition",
                 sidebarTab === "clone"
-                  ? "bg-zinc-800 text-zinc-100"
-                  : "text-zinc-400 hover:text-zinc-200",
+                  ? "bg-white text-slate-900 border border-slate-200 shadow-xs"
+                  : "text-slate-500 hover:text-slate-900",
               )}
             >
               <Globe className="w-3.5 h-3.5" />
@@ -639,8 +668,8 @@ export function BuilderStudio() {
               className={cn(
                 "py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition",
                 sidebarTab === "versions"
-                  ? "bg-zinc-800 text-zinc-100"
-                  : "text-zinc-400 hover:text-zinc-200",
+                  ? "bg-white text-slate-900 border border-slate-200 shadow-xs"
+                  : "text-slate-500 hover:text-slate-900",
               )}
             >
               <History className="w-3.5 h-3.5" />
@@ -654,8 +683,8 @@ export function BuilderStudio() {
                 className={cn(
                   "text-xs rounded-lg px-3 py-2 border",
                   notice.type === "error"
-                    ? "bg-rose-950/40 border-rose-800/70 text-rose-300"
-                    : "bg-emerald-950/40 border-emerald-800/70 text-emerald-300",
+                    ? "bg-rose-50 border-rose-200 text-rose-800"
+                    : "bg-emerald-50 border-emerald-200 text-emerald-800",
                 )}
               >
                 {notice.text}
@@ -671,7 +700,7 @@ export function BuilderStudio() {
                   }}
                   className="space-y-2.5"
                 >
-                  <label className="text-xs font-medium text-zinc-300 block">
+                  <label className="text-xs font-medium text-slate-700 block">
                     Describe what to change or add
                   </label>
                   <textarea
@@ -679,12 +708,12 @@ export function BuilderStudio() {
                     onChange={(e) => setPromptInput(e.target.value)}
                     rows={4}
                     placeholder="e.g. Change hero title, add interactive FAQ and working pricing switch..."
-                    className="w-full rounded-xl bg-zinc-900 border border-zinc-800 p-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500 resize-none"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white resize-none"
                   />
                   <button
                     type="submit"
                     disabled={!project || busyMode !== null}
-                    className="w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-1.5"
+                    className="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white transition disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-1.5"
                   >
                     {busyMode === "ai" ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -695,15 +724,15 @@ export function BuilderStudio() {
                   </button>
                 </form>
 
-                <div className="space-y-1.5 pt-2 border-t border-zinc-900">
-                  <div className="text-[11px] text-zinc-500 font-medium">Quick improvements</div>
+                <div className="space-y-1.5 pt-3 border-t border-slate-100">
+                  <div className="text-[11px] text-slate-400 font-medium">Quick improvements</div>
                   {POLISH_SHORTCUTS.map((tip) => (
                     <button
                       key={tip}
                       type="button"
                       disabled={!project || busyMode !== null}
                       onClick={() => setPromptInput(tip)}
-                      className="w-full text-left text-[11px] px-2.5 py-2 rounded-lg bg-zinc-900/60 hover:bg-zinc-900 border border-zinc-800/80 text-zinc-300 cursor-pointer transition"
+                      className="w-full text-left text-[11px] px-2.5 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 cursor-pointer transition"
                     >
                       {tip}
                     </button>
@@ -714,13 +743,12 @@ export function BuilderStudio() {
 
             {sidebarTab === "clone" && (
               <div className="space-y-5">
-                {/* Clone Website URL Box */}
                 <form
                   onSubmit={handleCloneWebsite}
-                  className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 space-y-2.5"
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5"
                 >
-                  <div className="text-xs font-semibold text-sky-300 flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5" />
+                  <div className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                    <Globe className="w-3.5 h-3.5 text-blue-600" />
                     Clone Website URL
                   </div>
                   <input
@@ -728,21 +756,21 @@ export function BuilderStudio() {
                     value={cloneUrl}
                     onChange={(e) => setCloneUrl(e.target.value)}
                     placeholder="https://example.com"
-                    className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-sky-500"
+                    className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
                   />
                   <input
                     type="text"
                     value={cloneUrlTweaks}
                     onChange={(e) => setCloneUrlTweaks(e.target.value)}
-                    placeholder="Optional tweaks..."
-                    className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-sky-500"
+                    placeholder="Optional edits..."
+                    className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
                   />
                   <div className="flex items-center justify-between gap-2">
                     <select
                       aria-label="Clone mode"
                       value={cloneUrlMode}
                       onChange={(e) => setCloneUrlMode(e.target.value as "ai" | "blueprint")}
-                      className="rounded-md bg-zinc-950 border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300"
+                      className="rounded-md bg-white border border-slate-200 px-2 py-1 text-[11px] text-slate-700"
                     >
                       <option value="ai">AI Full Replica</option>
                       <option value="blueprint">Fast Structure</option>
@@ -750,20 +778,19 @@ export function BuilderStudio() {
                     <button
                       type="submit"
                       disabled={!project || busyMode !== null}
-                      className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                     >
                       {busyMode === "clone_url" ? `Cloning (${elapsedSec}s)` : "Clone Site"}
                     </button>
                   </div>
                 </form>
 
-                {/* Separate Clone App Box */}
                 <form
                   onSubmit={handleCloneApp}
-                  className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 space-y-2.5"
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5"
                 >
-                  <div className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
-                    <AppWindow className="w-3.5 h-3.5" />
+                  <div className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                    <AppWindow className="w-3.5 h-3.5 text-slate-900" />
                     Clone App
                   </div>
                   <div className="flex flex-wrap gap-1">
@@ -775,8 +802,8 @@ export function BuilderStudio() {
                         className={cn(
                           "text-[10px] px-2 py-0.5 rounded border cursor-pointer",
                           cloneAppTarget === preset.name
-                            ? "border-indigo-500 bg-indigo-600/20 text-indigo-200"
-                            : "border-zinc-800 bg-zinc-950 text-zinc-400",
+                            ? "border-slate-900 bg-slate-900 text-white"
+                            : "border-slate-200 bg-white text-slate-600",
                         )}
                       >
                         {preset.name}
@@ -788,19 +815,19 @@ export function BuilderStudio() {
                     value={cloneAppTarget}
                     onChange={(e) => setCloneAppTarget(e.target.value)}
                     placeholder="App name or URL (e.g. Trello)"
-                    className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
                   />
                   <input
                     type="text"
                     value={cloneAppTweaks}
                     onChange={(e) => setCloneAppTweaks(e.target.value)}
                     placeholder="Optional features..."
-                    className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500"
+                    className="w-full rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
                   />
                   <button
                     type="submit"
                     disabled={!project || busyMode !== null}
-                    className="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                    className="w-full py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                   >
                     {busyMode === "clone_app" ? `Cloning App (${elapsedSec}s)` : "Clone App"}
                   </button>
@@ -810,7 +837,7 @@ export function BuilderStudio() {
 
             {sidebarTab === "versions" && (
               <div className="space-y-2">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   Saved Versions
                 </div>
                 {(project?.versions ?? [])
@@ -824,21 +851,21 @@ export function BuilderStudio() {
                         className={cn(
                           "rounded-lg border p-2.5 text-xs flex items-center justify-between gap-2",
                           isActive
-                            ? "border-indigo-500/50 bg-indigo-950/20"
-                            : "border-zinc-900 bg-zinc-900/40",
+                            ? "border-blue-300 bg-blue-50"
+                            : "border-slate-200 bg-slate-50",
                         )}
                       >
                         <div className="min-w-0">
-                          <span className="font-mono text-zinc-200 mr-1.5">
+                          <span className="font-mono text-slate-900 font-semibold mr-1.5">
                             v{snap.versionNumber}
                           </span>
-                          <span className="text-zinc-400 truncate block">{snap.summary}</span>
+                          <span className="text-slate-600 truncate block">{snap.summary}</span>
                         </div>
                         {!isActive && (
                           <button
                             type="button"
                             onClick={() => handleRestoreVersion(snap.versionNumber)}
-                            className="shrink-0 text-[11px] text-indigo-400 hover:text-indigo-300 inline-flex items-center gap-1 cursor-pointer"
+                            className="shrink-0 text-[11px] text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 cursor-pointer font-medium"
                           >
                             <RotateCcw className="w-3 h-3" />
                             Restore
@@ -853,15 +880,17 @@ export function BuilderStudio() {
         </aside>
 
         {/* Right Canvas: Preview | Code */}
-        <section className="lg:col-span-8 xl:col-span-9 flex flex-col min-h-0 bg-zinc-900/20">
-          <div className="h-11 border-b border-zinc-800/80 px-4 flex items-center justify-between bg-zinc-950">
-            <div className="inline-flex p-0.5 rounded-lg bg-zinc-900 border border-zinc-800">
+        <section className="lg:col-span-8 xl:col-span-9 flex flex-col min-h-0 bg-slate-100">
+          <div className="h-11 border-b border-slate-200 px-4 flex items-center justify-between bg-white">
+            <div className="inline-flex p-0.5 rounded-lg bg-slate-100 border border-slate-200">
               <button
                 type="button"
                 onClick={() => setCanvasTab("preview")}
                 className={cn(
                   "inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium cursor-pointer",
-                  canvasTab === "preview" ? "bg-zinc-800 text-zinc-100" : "text-zinc-400",
+                  canvasTab === "preview"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500",
                 )}
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -872,7 +901,9 @@ export function BuilderStudio() {
                 onClick={() => setCanvasTab("code")}
                 className={cn(
                   "inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium cursor-pointer",
-                  canvasTab === "code" ? "bg-zinc-800 text-zinc-100" : "text-zinc-400",
+                  canvasTab === "code"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500",
                 )}
               >
                 <Code2 className="w-3.5 h-3.5" />
@@ -886,7 +917,7 @@ export function BuilderStudio() {
                   type="button"
                   onClick={() => setPreviewNonce((n) => n + 1)}
                   title="Refresh preview"
-                  className="p-1.5 text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                  className="p-1.5 text-slate-500 hover:text-slate-900 cursor-pointer"
                 >
                   <RotateCw className="w-3.5 h-3.5" />
                 </button>
@@ -896,7 +927,7 @@ export function BuilderStudio() {
                   title="Desktop"
                   className={cn(
                     "p-1.5 rounded cursor-pointer",
-                    viewport === "desktop" ? "bg-zinc-800 text-zinc-100" : "text-zinc-500",
+                    viewport === "desktop" ? "bg-slate-100 text-slate-900" : "text-slate-400",
                   )}
                 >
                   <Laptop className="w-3.5 h-3.5" />
@@ -907,7 +938,7 @@ export function BuilderStudio() {
                   title="Mobile"
                   className={cn(
                     "p-1.5 rounded cursor-pointer",
-                    viewport === "mobile" ? "bg-zinc-800 text-zinc-100" : "text-zinc-500",
+                    viewport === "mobile" ? "bg-slate-100 text-slate-900" : "text-slate-400",
                   )}
                 >
                   <Smartphone className="w-3.5 h-3.5" />
@@ -918,7 +949,7 @@ export function BuilderStudio() {
                 type="button"
                 disabled={!project || isSaving}
                 onClick={handleSaveSnapshot}
-                className="text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded-md cursor-pointer disabled:opacity-50"
+                className="text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-lg cursor-pointer disabled:opacity-50"
               >
                 {isSaving ? "Saving..." : "Save Code"}
               </button>
@@ -928,9 +959,9 @@ export function BuilderStudio() {
           {canvasTab === "preview" ? (
             <div className="relative flex-1 p-4 flex items-center justify-center overflow-auto">
               {busyMode !== null && (
-                <div className="absolute inset-4 z-10 rounded-xl bg-zinc-950/85 backdrop-blur-sm border border-indigo-500/40 flex flex-col items-center justify-center gap-2.5 text-center p-6">
-                  <Loader2 className="w-7 h-7 text-indigo-400 animate-spin" />
-                  <div className="text-sm font-medium text-zinc-100">{busyLabel}</div>
+                <div className="absolute inset-4 z-10 rounded-xl bg-white/90 border border-slate-200 flex flex-col items-center justify-center gap-2.5 text-center p-6">
+                  <Loader2 className="w-7 h-7 text-blue-600 animate-spin" />
+                  <div className="text-sm font-medium text-slate-900">{busyLabel}</div>
                 </div>
               )}
               <iframe
@@ -939,22 +970,22 @@ export function BuilderStudio() {
                 sandbox="allow-scripts"
                 srcDoc={previewHtml}
                 className={cn(
-                  "bg-white rounded-xl border border-zinc-800 shadow-2xl transition-all h-full",
+                  "bg-white rounded-xl border border-slate-200 shadow-sm transition-all h-full",
                   viewport === "desktop" ? "w-full" : "w-[390px] max-w-full",
                 )}
               />
             </div>
           ) : (
-            <div className="flex-1 flex flex-col min-h-0">
-              <div className="h-9 border-b border-zinc-900 px-3 flex items-center gap-1.5 bg-zinc-950 overflow-x-auto">
+            <div className="flex-1 flex flex-col min-h-0 bg-white">
+              <div className="h-9 border-b border-slate-200 px-3 flex items-center gap-1.5 bg-slate-50 overflow-x-auto">
                 {draftFiles.map((file) => (
                   <div
                     key={file.path}
                     className={cn(
                       "inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-mono shrink-0",
                       selectedFile?.path === file.path
-                        ? "bg-zinc-800 text-zinc-100"
-                        : "text-zinc-400 hover:text-zinc-200",
+                        ? "bg-white border border-slate-200 text-slate-900 font-medium"
+                        : "text-slate-500 hover:text-slate-900",
                     )}
                   >
                     <button
@@ -968,7 +999,7 @@ export function BuilderStudio() {
                       <button
                         type="button"
                         onClick={() => handleDeleteFile(file.path)}
-                        className="text-zinc-500 hover:text-rose-400 cursor-pointer"
+                        className="text-slate-400 hover:text-rose-600 cursor-pointer"
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -984,11 +1015,11 @@ export function BuilderStudio() {
                       onChange={(e) => setNewFileName(e.target.value)}
                       placeholder="file.css"
                       autoFocus
-                      className="w-24 rounded bg-zinc-900 border border-zinc-700 px-1.5 py-0.5 text-xs font-mono"
+                      className="w-24 rounded bg-white border border-slate-300 px-1.5 py-0.5 text-xs font-mono text-slate-900"
                     />
                     <button
                       type="submit"
-                      className="text-[11px] bg-indigo-600 text-white px-1.5 py-0.5 rounded cursor-pointer"
+                      className="text-[11px] bg-blue-600 text-white px-1.5 py-0.5 rounded cursor-pointer"
                     >
                       Add
                     </button>
@@ -998,7 +1029,7 @@ export function BuilderStudio() {
                     type="button"
                     onClick={() => setShowNewFileNameInput(true)}
                     title="Add file"
-                    className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                    className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -1009,7 +1040,7 @@ export function BuilderStudio() {
                 value={selectedFile?.content ?? ""}
                 onChange={(e) => handleFileEdit(e.target.value)}
                 spellCheck={false}
-                className="flex-1 w-full bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-200 focus:outline-none resize-none"
+                className="flex-1 w-full bg-white p-4 font-mono text-xs leading-relaxed text-slate-900 focus:outline-none resize-none"
               />
             </div>
           )}

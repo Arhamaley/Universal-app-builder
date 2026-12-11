@@ -1,5 +1,5 @@
-import { TeamClient } from "@/components/team/TeamClient";
+import { redirect } from "next/navigation";
 
 export default function TeamPage() {
-  return <TeamClient />;
+  redirect("/");
 }

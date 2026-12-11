@@ -77,24 +77,20 @@ export function BillingClient() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <TopNav
-        activePath="/billing"
-        creditBalance={data?.creditBalance}
-      />
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <TopNav activePath="/billing" creditBalance={data?.creditBalance} />
 
       <main className="max-w-4xl mx-auto p-6 space-y-6">
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-semibold">Billing &amp; Credits</h1>
-          <span className="text-xs text-zinc-400">Role: {data?.session.role ?? "..."}</span>
+          <h1 className="text-xl font-semibold text-slate-900">Credits &amp; Plan</h1>
+          <span className="text-xs text-slate-500">Plan: {data?.workspace.planTier ?? "free"}</span>
         </div>
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
           <div>
-            <div className="text-xs text-zinc-400">
-              {data?.workspace.name ?? "Workspace"} • {data?.workspace.planTier ?? "free"} plan
-            </div>
-            <div className="text-2xl font-semibold text-amber-300 flex items-center gap-2 mt-1">
-              <Coins className="w-5 h-5" />
+            <div className="text-xs text-slate-500">Available Build &amp; Clone Credits</div>
+            <div className="text-2xl font-semibold text-slate-900 flex items-center gap-2 mt-1">
+              <Coins className="w-5 h-5 text-amber-600" />
               {data ? `${data.creditBalance} credits` : "..."}
             </div>
           </div>
@@ -104,7 +100,7 @@ export function BillingClient() {
               type="button"
               disabled={busy !== null}
               onClick={() => handleAction("topup_100")}
-              className="px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-950 hover:bg-zinc-900 text-xs font-medium cursor-pointer"
+              className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
             >
               +100 Credits
             </button>
@@ -112,7 +108,7 @@ export function BillingClient() {
               type="button"
               disabled={busy !== null}
               onClick={() => handleAction("upgrade_pro")}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
               Upgrade Pro (+500)
@@ -125,8 +121,8 @@ export function BillingClient() {
             className={cn(
               "text-xs rounded-lg px-3 py-2 border",
               feedback.type === "ok"
-                ? "bg-emerald-950/40 border-emerald-800 text-emerald-300"
-                : "bg-rose-950/40 border-rose-800 text-rose-300",
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-rose-50 border-rose-200 text-rose-800",
             )}
           >
             {feedback.text}
@@ -134,18 +130,18 @@ export function BillingClient() {
         )}
 
         <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/30 p-4 space-y-2.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Credit History
             </h2>
             <div className="space-y-1.5 max-h-72 overflow-y-auto">
               {(data?.creditLedger ?? []).map((entry) => (
                 <div
                   key={entry.id}
-                  className="flex items-center justify-between text-xs py-2 border-b border-zinc-900 last:border-0"
+                  className="flex items-center justify-between text-xs py-2 border-b border-slate-100 last:border-0"
                 >
-                  <span className="font-mono text-zinc-300">{entry.reason}</span>
-                  <span className={entry.delta >= 0 ? "text-emerald-400" : "text-rose-400"}>
+                  <span className="font-mono text-slate-700">{entry.reason}</span>
+                  <span className={entry.delta >= 0 ? "text-emerald-700 font-medium" : "text-rose-600 font-medium"}>
                     {entry.delta >= 0 ? `+${entry.delta}` : entry.delta}
                   </span>
                 </div>
@@ -153,18 +149,18 @@ export function BillingClient() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/30 p-4 space-y-2.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Activity Log
             </h2>
             <div className="space-y-1.5 max-h-72 overflow-y-auto">
               {(data?.auditLogs ?? []).map((log) => (
                 <div
                   key={log.id}
-                  className="text-xs py-2 border-b border-zinc-900 last:border-0"
+                  className="text-xs py-2 border-b border-slate-100 last:border-0"
                 >
-                  <span className="font-mono text-indigo-300 block">{log.action}</span>
-                  <span className="text-zinc-400">{log.summary}</span>
+                  <span className="font-mono text-blue-700 block">{log.action}</span>
+                  <span className="text-slate-600">{log.summary}</span>
                 </div>
               ))}
             </div>

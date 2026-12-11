@@ -45,7 +45,7 @@ export const APP_CLONE_PRESETS: readonly AppClonePreset[] = [
     category: "Social",
     summary: "Stories tray, photo cards, double-tap/heart likes, live comments & bookmarks.",
     prompt:
-      "Clone Instagram web app: clean left nav (Home, Explore, Saved, Create Post), top interactive stories ring modal viewer, rich social post feed with gradients/artwork cards, interactive heart like counters, live comment box per post, bookmark saving tab, and create-post modal that adds new posts to the feed.",
+      "Clone Instagram web app: clean left nav (Home, Explore, Saved, Create Post), top interactive stories ring modal viewer, rich social post feed with clean solid artwork cards, interactive heart like counters, live comment box per post, bookmark saving tab, and create-post modal that adds new posts to the feed.",
   },
   {
     id: "tracker",
