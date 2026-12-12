@@ -9,6 +9,7 @@ import {
   setProjectVisibility,
 } from "@/lib/projects/service";
 import { ProjectFileSchema } from "@/lib/validation/project";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
 const PatchProjectSchema = z.discriminatedUnion("action", [
   z.object({
@@ -53,6 +54,18 @@ export async function PATCH(
   const session = await getActiveSession();
   if (!session) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+
+  const rate = checkRateLimit(
+    `projects:patch:${session.workspaceId}:${getClientIp(request)}`,
+    40,
+    60_000,
+  );
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: `Rate limit exceeded. Retry in ${rate.retryAfterSeconds}s.` },
+      { status: 429 },
+    );
   }
 
   const { id } = await context.params;

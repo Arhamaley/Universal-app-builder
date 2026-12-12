@@ -172,5 +172,9 @@ describe("project persistence and credit ledger service", () => {
     await expect(
       resolveUserWorkspaceSwitch("sam@example.com", DEFAULT_WORKSPACE_ID, dbPath),
     ).rejects.toThrow(/Forbidden/);
+
+    await expect(
+      getWorkspaceOverview("ws_nonexistent_id", "owner", dbPath),
+    ).rejects.toThrow(/Workspace not found/);
   });
 });

@@ -55,4 +55,15 @@ describe("HMAC session tokens", () => {
     );
     expect(verifySessionToken(expired)).toBeNull();
   });
+
+  it("rejects tokens with malformed payload roles or empty claims", () => {
+    const forged = createSessionToken({
+      userId: "",
+      email: "a@b.com",
+      name: "A",
+      workspaceId: "ws_demo",
+      role: "owner",
+    });
+    expect(verifySessionToken(forged)).toBeNull();
+  });
 });

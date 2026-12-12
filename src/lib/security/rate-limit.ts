@@ -1,12 +1,12 @@
 /**
- * Simple in-memory sliding-window rate limiter for local & single-node deployments.
- * Designed with the same interface so swapping to Upstash Redis in production is trivial.
+ * Sliding-window rate limiter with bounded memory and safe client IP extraction.
  */
 
 interface BucketEntry {
   timestamps: number[];
 }
 
+const MAX_BUCKETS = 10_000;
 const buckets = new Map<string, BucketEntry>();
 
 export interface RateLimitResult {
@@ -15,12 +15,38 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
+export function getClientIp(request: Request): string {
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp.slice(0, 64);
+
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const firstHop = forwarded.split(",")[0]?.trim();
+    if (firstHop) return firstHop.slice(0, 64);
+  }
+
+  return "unknown";
+}
+
+function pruneOldBuckets(nowMs: number, windowMs: number): void {
+  if (buckets.size < MAX_BUCKETS) return;
+  const cutoff = nowMs - windowMs;
+  for (const [k, entry] of buckets.entries()) {
+    if (entry.timestamps.length === 0 || (entry.timestamps[entry.timestamps.length - 1] ?? 0) <= cutoff) {
+      buckets.delete(k);
+    }
+    if (buckets.size < MAX_BUCKETS * 0.8) break;
+  }
+}
+
 export function checkRateLimit(
   key: string,
   maxRequests: number,
   windowMs: number,
   nowMs = Date.now(),
 ): RateLimitResult {
+  pruneOldBuckets(nowMs, windowMs);
+
   const entry = buckets.get(key) ?? { timestamps: [] };
   const cutoff = nowMs - windowMs;
   entry.timestamps = entry.timestamps.filter((ts) => ts > cutoff);

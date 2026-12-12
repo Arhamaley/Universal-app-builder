@@ -10,5 +10,11 @@ describe("CSRF same-origin guard", () => {
     expect(isSameOriginRequest("POST", "http://localhost:3000", "localhost:3000")).toBe(true);
     expect(isSameOriginRequest("POST", "https://evil.com", "localhost:3000")).toBe(false);
     expect(isSameOriginRequest("DELETE", "https://attacker.site", "app.example.com")).toBe(false);
+    expect(
+      isSameOriginRequest("POST", null, "app.example.com", "https://evil.com/phish", "same-site"),
+    ).toBe(false);
+    expect(
+      isSameOriginRequest("POST", null, "app.example.com", null, "cross-site"),
+    ).toBe(false);
   });
 });

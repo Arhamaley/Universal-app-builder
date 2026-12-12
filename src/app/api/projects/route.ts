@@ -4,6 +4,7 @@ import {
   createProject,
   getWorkspaceOverview,
 } from "@/lib/projects/service";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { CreateProjectInputSchema } from "@/lib/validation/project";
 
 export async function GET() {
@@ -13,7 +14,12 @@ export async function GET() {
   }
 
   try {
-    const overview = await getWorkspaceOverview(session.workspaceId, session.role);
+    const overview = await getWorkspaceOverview(
+      session.workspaceId,
+      session.role,
+      undefined,
+      session.email,
+    );
     return NextResponse.json({ ...overview, session });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to load projects.";
@@ -26,6 +32,18 @@ export async function POST(request: Request) {
   const session = await getActiveSession();
   if (!session) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+
+  const rate = checkRateLimit(
+    `projects:create:${session.workspaceId}:${getClientIp(request)}`,
+    30,
+    60_000,
+  );
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: `Rate limit exceeded. Retry in ${rate.retryAfterSeconds}s.` },
+      { status: 429 },
+    );
   }
 
   let body: unknown;

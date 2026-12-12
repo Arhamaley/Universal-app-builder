@@ -49,13 +49,15 @@ export async function GET(
         ];
 
     const zipBytes = buildProjectZip(exportFiles);
-    const filename = `${project.slug}-v${activeVersion.versionNumber}.zip`;
+    const safeSlug = project.slug.replace(/[^a-zA-Z0-9._-]/g, "-") || "project";
+    const filename = `${safeSlug}-v${activeVersion.versionNumber}.zip`;
 
     return new NextResponse(Buffer.from(zipBytes), {
       status: 200,
       headers: {
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        "X-Content-Type-Options": "nosniff",
         "Cache-Control": "no-store",
       },
     });

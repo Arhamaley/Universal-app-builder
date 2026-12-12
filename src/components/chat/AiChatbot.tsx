@@ -105,6 +105,17 @@ export function AiChatbot() {
         modelName?: string;
         error?: string;
       };
+      if (res.status === 401) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: createMsgId("e"),
+            role: "assistant",
+            content: "Please sign in first (click Sign In at the top right) to chat with the AI Assistant.",
+          },
+        ]);
+        return;
+      }
       if (!res.ok || !data.reply) {
         setMessages((prev) => [
           ...prev,

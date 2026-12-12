@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getActiveSession } from "@/lib/auth/request-context";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { validateExternalCloneUrl } from "@/lib/security/ssrf";
 
 const ValidateUrlRequestSchema = z.object({
@@ -7,6 +9,23 @@ const ValidateUrlRequestSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const session = await getActiveSession();
+  if (!session) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+
+  const rate = checkRateLimit(
+    `validate-url:${session.workspaceId}:${getClientIp(request)}`,
+    30,
+    60_000,
+  );
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: `Rate limit exceeded. Retry in ${rate.retryAfterSeconds}s.` },
+      { status: 429 },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

@@ -286,7 +286,11 @@ export function LoginClient() {
                 minLength={mode === "register" ? 8 : 1}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === "register" ? "At least 8 characters" : "Enter password"}
+                placeholder={
+                  mode === "register"
+                    ? "8+ chars with upper, lower, and number/symbol"
+                    : "Enter password"
+                }
                 className="w-full rounded-lg bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-3 py-2 text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950"
               />
             </label>

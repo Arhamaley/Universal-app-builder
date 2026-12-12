@@ -14,7 +14,7 @@ import {
   registerUserAccount,
   resolveUserWorkspaceSwitch,
 } from "@/lib/projects/service";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
 const DEMO_PRESETS = {
   owner: {
@@ -37,12 +37,20 @@ const DEMO_PRESETS = {
   },
 };
 
+const StrongPasswordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters.")
+  .max(128, "Password must be at most 128 characters.")
+  .refine((pwd) => /[a-z]/.test(pwd) && /[A-Z]/.test(pwd) && /[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(pwd), {
+    message: "Password must include uppercase, lowercase, and a number or symbol.",
+  });
+
 const SessionMutationSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("register"),
     name: z.string().trim().min(2, "Name must be at least 2 characters.").max(60),
     email: z.string().trim().email("Enter a valid email address."),
-    password: z.string().min(8, "Password must be at least 8 characters.").max(128),
+    password: StrongPasswordSchema,
   }),
   z.object({
     action: z.literal("signin"),
@@ -65,23 +73,31 @@ const SessionMutationSchema = z.discriminatedUnion("action", [
 ]);
 
 export async function GET() {
-  const [session, workspaces] = await Promise.all([
-    getActiveSession(),
-    listWorkspaces(),
-  ]);
+  const session = await getActiveSession();
+  const demoEnabled = process.env.ALLOW_DEMO_AUTH !== "false";
+
+  const workspaces = session
+    ? session.isDemo
+      ? [{ id: DEFAULT_WORKSPACE_ID, name: "Demo Workspace", planTier: "free" }]
+      : await listWorkspaces(undefined, session.email)
+    : demoEnabled
+      ? [{ id: DEFAULT_WORKSPACE_ID, name: "Demo Workspace", planTier: "free" }]
+      : [];
+
   return NextResponse.json({
     authenticated: Boolean(session),
-    demoEnabled: process.env.ALLOW_DEMO_AUTH !== "false",
+    demoEnabled,
     session,
     workspaces,
   });
 }
 
 export async function POST(request: Request) {
-  const rate = checkRateLimit("auth:session", 25, 60_000);
-  if (!rate.allowed) {
+  const clientIp = getClientIp(request);
+  const ipRate = checkRateLimit(`auth:ip:${clientIp}`, 20, 60_000);
+  if (!ipRate.allowed) {
     return NextResponse.json(
-      { error: `Too many authentication attempts. Retry in ${rate.retryAfterSeconds}s.` },
+      { error: `Too many authentication attempts. Retry in ${ipRate.retryAfterSeconds}s.` },
       { status: 429 },
     );
   }
@@ -109,15 +125,39 @@ export async function POST(request: Request) {
       name: string;
       workspaceId: string;
       role: "owner" | "admin" | "editor" | "viewer";
+      isDemo?: boolean;
     };
 
     if (data.action === "register") {
+      const acctRate = checkRateLimit(
+        `auth:reg:${clientIp}:${data.email.trim().toLowerCase()}`,
+        5,
+        15 * 60_000,
+      );
+      if (!acctRate.allowed) {
+        return NextResponse.json(
+          { error: `Too many registration attempts. Retry in ${acctRate.retryAfterSeconds}s.` },
+          { status: 429 },
+        );
+      }
       nextPayload = await registerUserAccount({
         name: data.name,
         email: data.email,
         password: data.password,
       });
     } else if (data.action === "signin") {
+      const normalizedEmail = data.email.trim().toLowerCase();
+      const acctRate = checkRateLimit(
+        `auth:signin:${clientIp}:${normalizedEmail}`,
+        8,
+        15 * 60_000,
+      );
+      if (!acctRate.allowed) {
+        return NextResponse.json(
+          { error: `Too many failed attempts. Retry in ${acctRate.retryAfterSeconds}s.` },
+          { status: 429 },
+        );
+      }
       nextPayload = await authenticateUserAccount({
         email: data.email,
         password: data.password,
@@ -127,6 +167,12 @@ export async function POST(request: Request) {
       if (!current) {
         return NextResponse.json({ error: "Authentication required." }, { status: 401 });
       }
+      if (current.isDemo) {
+        return NextResponse.json(
+          { error: "Forbidden: demo sessions cannot access private workspaces." },
+          { status: 403 },
+        );
+      }
       const resolved = await resolveUserWorkspaceSwitch(current.email, data.workspaceId);
       nextPayload = {
         userId: current.userId,
@@ -134,11 +180,18 @@ export async function POST(request: Request) {
         name: current.name,
         workspaceId: resolved.workspaceId,
         role: resolved.role,
+        isDemo: false,
       };
     } else if (data.action === "create_workspace") {
       const current = await getActiveSession();
       if (!current) {
         return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+      }
+      if (current.isDemo) {
+        return NextResponse.json(
+          { error: "Forbidden: sign in with a registered account to create workspaces." },
+          { status: 403 },
+        );
       }
       const createdWs = await createWorkspace(data.workspaceName, current.userId);
       nextPayload = {
@@ -147,23 +200,26 @@ export async function POST(request: Request) {
         name: current.name,
         workspaceId: createdWs.id,
         role: "owner",
+        isDemo: false,
       };
     } else {
       if (process.env.ALLOW_DEMO_AUTH === "false") {
         return NextResponse.json({ error: "Demo access is disabled." }, { status: 403 });
       }
-      const workspaces = await listWorkspaces();
-      const validWs = workspaces.find((ws) => ws.id === data.workspaceId);
-      if (!validWs) {
-        return NextResponse.json({ error: "Workspace not found." }, { status: 404 });
+      if (data.workspaceId !== DEFAULT_WORKSPACE_ID) {
+        return NextResponse.json(
+          { error: "Forbidden: demo login is restricted to the sandbox demo workspace." },
+          { status: 403 },
+        );
       }
       const preset = DEMO_PRESETS[data.preset];
       nextPayload = {
         userId: preset.userId,
         email: preset.email,
         name: preset.name,
-        workspaceId: validWs.id,
+        workspaceId: DEFAULT_WORKSPACE_ID,
         role: preset.role,
+        isDemo: true,
       };
     }
 

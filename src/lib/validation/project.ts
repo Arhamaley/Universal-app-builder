@@ -11,9 +11,12 @@ export const ProjectFileSchema = z.object({
     .string()
     .min(1)
     .max(240)
-    .refine((p) => !p.startsWith("/") && !p.includes(".."), {
-      message: "File paths must be relative and cannot traverse parent directories.",
-    }),
+    .refine(
+      (p) => !p.startsWith("/") && !p.includes("..") && !/[\\:\0]/.test(p),
+      {
+        message: "File paths must be relative and cannot traverse parent directories.",
+      },
+    ),
   content: z.string().max(200_000),
   language: z.enum(["tsx", "ts", "css", "html", "json", "md"]),
 });

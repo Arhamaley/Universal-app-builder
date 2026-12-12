@@ -3,7 +3,10 @@ import {
   getServerSession,
   type SessionPayload,
 } from "@/lib/auth/session";
-import { DEFAULT_WORKSPACE_ID } from "@/lib/projects/service";
+import {
+  DEFAULT_WORKSPACE_ID,
+  resolveUserWorkspaceSwitch,
+} from "@/lib/projects/service";
 
 export const LOGGED_OUT_COOKIE_NAME = "uab_logged_out";
 
@@ -13,12 +16,13 @@ export interface ActiveSession {
   name: string;
   workspaceId: string;
   role: SessionPayload["role"];
-  isDefaultDemo: boolean;
+  isDemo?: boolean;
 }
 
 /**
- * Resolves the active session from the signed HTTP-only cookie.
- * Falls back to the default local demo owner on first visit unless explicitly signed out.
+ * Resolves the active session strictly from the HMAC-signed HTTP-only cookie.
+ * Never grants unauthenticated callers automatic workspace access.
+ * Non-demo accounts are re-verified against live workspace membership on every request.
  */
 export async function getActiveSession(): Promise<ActiveSession | null> {
   const cookieStore = await cookies();
@@ -28,23 +32,41 @@ export async function getActiveSession(): Promise<ActiveSession | null> {
   }
 
   const verified = await getServerSession();
-  if (verified) {
+  if (!verified) {
+    return null;
+  }
+
+  if (verified.isDemo) {
+    if (
+      process.env.ALLOW_DEMO_AUTH === "false" ||
+      verified.workspaceId !== DEFAULT_WORKSPACE_ID
+    ) {
+      return null;
+    }
     return {
       userId: verified.userId,
       email: verified.email,
       name: verified.name,
-      workspaceId: verified.workspaceId,
+      workspaceId: DEFAULT_WORKSPACE_ID,
       role: verified.role,
-      isDefaultDemo: false,
+      isDemo: true,
     };
   }
 
-  return {
-    userId: "user_demo_founder",
-    email: "founder@universalapp.dev",
-    name: "Demo Founder",
-    workspaceId: DEFAULT_WORKSPACE_ID,
-    role: "owner",
-    isDefaultDemo: true,
-  };
+  try {
+    const resolved = await resolveUserWorkspaceSwitch(
+      verified.email,
+      verified.workspaceId,
+    );
+    return {
+      userId: verified.userId,
+      email: verified.email,
+      name: verified.name,
+      workspaceId: resolved.workspaceId,
+      role: resolved.role,
+      isDemo: false,
+    };
+  } catch {
+    return null;
+  }
 }

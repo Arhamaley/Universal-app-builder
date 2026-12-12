@@ -20,9 +20,8 @@ const SAAS_CSP = [
 ].join("; ");
 
 /**
- * Next.js 16 Proxy: enforces CSRF origin verification on API mutations,
- * attaches hardened security headers/CSP, and redirects signed-out users
- * away from protected routes.
+ * Next.js 16 Proxy: enforces strict CSRF verification on API mutations,
+ * attaches hardened security headers/CSP, and protects authenticated pages.
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -30,7 +29,9 @@ export function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/")) {
     const origin = request.headers.get("origin");
     const host = request.headers.get("host");
-    if (!isSameOriginRequest(request.method, origin, host)) {
+    const referer = request.headers.get("referer");
+    const secFetchSite = request.headers.get("sec-fetch-site");
+    if (!isSameOriginRequest(request.method, origin, host, referer, secFetchSite)) {
       return NextResponse.json(
         { error: "Forbidden: cross-origin mutation rejected." },
         { status: 403 },
@@ -42,8 +43,7 @@ export function proxy(request: NextRequest) {
   const hasSessionCookie = Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value);
 
   if (
-    isLoggedOut &&
-    !hasSessionCookie &&
+    (isLoggedOut || !hasSessionCookie) &&
     PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix))
   ) {
     const loginUrl = new URL("/login", request.url);
@@ -56,7 +56,14 @@ export function proxy(request: NextRequest) {
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  response.headers.set("X-DNS-Prefetch-Control", "off");
   response.headers.set("Content-Security-Policy", SAAS_CSP);
+  if (process.env.NODE_ENV === "production") {
+    response.headers.set(
+      "Strict-Transport-Security",
+      "max-age=63072000; includeSubDomains; preload",
+    );
+  }
   return response;
 }
 

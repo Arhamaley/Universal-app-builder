@@ -95,7 +95,7 @@ export function validateExternalCloneUrl(rawUrl: string): SafeUrlResult {
     return { valid: false, reason: "URLs with embedded credentials are not allowed." };
   }
 
-  const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
   if (
     BLOCKED_HOSTNAMES.has(host) ||
     host.endsWith(".local") ||

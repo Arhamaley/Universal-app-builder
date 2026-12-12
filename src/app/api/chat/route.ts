@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { generateChatReply } from "@/lib/ai/chatbot";
 import { getActiveSession } from "@/lib/auth/request-context";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
 const ChatRequestSchema = z.object({
   messages: z
@@ -26,8 +26,19 @@ const ChatRequestSchema = z.object({
 
 export async function POST(request: Request) {
   const session = await getActiveSession();
-  const rateKey = session ? `chat:${session.workspaceId}` : "chat:anon";
-  const rate = checkRateLimit(rateKey, 30, 60_000);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Authentication required. Sign in to use AI Chatbot." },
+      { status: 401 },
+    );
+  }
+
+  const clientIp = getClientIp(request);
+  const rate = checkRateLimit(
+    `chat:${session.workspaceId}:${session.userId}:${clientIp}`,
+    20,
+    60_000,
+  );
   if (!rate.allowed) {
     return NextResponse.json(
       { error: `Rate limit exceeded. Retry in ${rate.retryAfterSeconds}s.` },

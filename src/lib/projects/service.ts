@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { generateProjectFiles } from "@/lib/ai/generator";
-import { hashPassword, verifyPassword } from "@/lib/auth/password";
+import { dummyVerifyPassword, hashPassword, verifyPassword } from "@/lib/auth/password";
 import {
   executeAppClone,
   executeWebsiteClone,
@@ -377,10 +377,22 @@ function appendAuditLog(
   }
 }
 
-export async function listWorkspaces(dbPath = DEFAULT_DB_PATH): Promise<WorkspaceSummary[]> {
-  if (shouldUsePostgres(dbPath)) return pgListWorkspaces();
+export async function listWorkspaces(
+  dbPath = DEFAULT_DB_PATH,
+  actorEmail?: string,
+): Promise<WorkspaceSummary[]> {
+  if (shouldUsePostgres(dbPath)) return pgListWorkspaces(actorEmail);
   const state = await readState(dbPath);
-  return state.workspaces;
+  const normalized = actorEmail?.trim().toLowerCase();
+  if (!normalized) {
+    return state.workspaces.filter((ws) => ws.id === DEFAULT_WORKSPACE_ID);
+  }
+  const memberWsIds = new Set(
+    state.members
+      .filter((m) => m.email.toLowerCase() === normalized)
+      .map((m) => m.workspaceId),
+  );
+  return state.workspaces.filter((ws) => memberWsIds.has(ws.id));
 }
 
 export async function createWorkspace(
@@ -420,12 +432,24 @@ export async function getWorkspaceOverview(
   workspaceId = DEFAULT_WORKSPACE_ID,
   role: WorkspaceRole = "owner",
   dbPath = DEFAULT_DB_PATH,
+  actorEmail?: string,
 ) {
-  if (shouldUsePostgres(dbPath)) return pgGetWorkspaceOverview(workspaceId, role);
+  if (shouldUsePostgres(dbPath)) return pgGetWorkspaceOverview(workspaceId, role, actorEmail);
   assertWorkspacePermission(role, "project:read");
   const state = await readState(dbPath);
-  const workspace =
-    state.workspaces.find((ws) => ws.id === workspaceId) ?? state.workspaces[0] ?? state.workspace;
+  const workspace = state.workspaces.find((ws) => ws.id === workspaceId);
+  if (!workspace) {
+    throw new Error("Workspace not found.");
+  }
+
+  const normalized = actorEmail?.trim().toLowerCase();
+  const allowedWorkspaces = normalized
+    ? state.workspaces.filter((ws) =>
+        state.members.some(
+          (m) => m.workspaceId === ws.id && m.email.toLowerCase() === normalized,
+        ),
+      )
+    : [workspace];
 
   const creditLedger = state.creditLedger
     .filter((entry) => entry.workspaceId === workspace.id)
@@ -443,7 +467,7 @@ export async function getWorkspaceOverview(
 
   return {
     workspace,
-    workspaces: state.workspaces,
+    workspaces: allowedWorkspaces,
     creditBalance,
     creditLedger,
     auditLogs,
@@ -1264,6 +1288,7 @@ export async function authenticateUserAccount(
   const account = state.accounts.find((a) => a.email === email);
 
   if (!account || !verifyPassword(input.password, account.passwordHash)) {
+    if (!account) dummyVerifyPassword(input.password);
     throw new Error("Invalid email or password.");
   }
 

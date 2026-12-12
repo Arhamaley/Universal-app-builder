@@ -10,7 +10,9 @@ describe("validateExternalCloneUrl", () => {
 
   it("blocks localhost and loopback addresses", () => {
     expect(validateExternalCloneUrl("http://localhost:3000").valid).toBe(false);
+    expect(validateExternalCloneUrl("http://localhost./admin").valid).toBe(false);
     expect(validateExternalCloneUrl("http://127.0.0.1/admin").valid).toBe(false);
+    expect(validateExternalCloneUrl("http://127.0.0.1./admin").valid).toBe(false);
     expect(validateExternalCloneUrl("http://[::1]:8080").valid).toBe(false);
   });
 

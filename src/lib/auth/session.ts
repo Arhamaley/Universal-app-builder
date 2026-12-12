@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import type { WorkspaceRole } from "@/lib/validation/project";
+import { WorkspaceRoleSchema, type WorkspaceRole } from "@/lib/validation/project";
 
 export const SESSION_COOKIE_NAME = "uab_session";
 const DEFAULT_DEV_SECRET = "uab-local-dev-session-secret-change-in-prod";
+const MIN_PROD_SECRET_LENGTH = 32;
 
 export interface SessionPayload {
   userId: string;
@@ -11,13 +12,19 @@ export interface SessionPayload {
   name: string;
   workspaceId: string;
   role: WorkspaceRole;
+  isDemo?: boolean;
   exp: number;
 }
 
 function getSessionSecret(): string {
   const configured =
     process.env.SESSION_SECRET?.trim() || process.env.CLERK_SECRET_KEY?.trim();
-  if (configured) return configured;
+  if (configured) {
+    if (process.env.NODE_ENV === "production" && configured.length < MIN_PROD_SECRET_LENGTH) {
+      throw new Error("SESSION_SECRET must be at least 32 characters in production.");
+    }
+    return configured;
+  }
 
   if (process.env.NODE_ENV === "production") {
     throw new Error("SESSION_SECRET must be configured in production.");
@@ -67,11 +74,13 @@ export function createSessionToken(
 }
 
 /**
- * Verifies signature and expiration of a session token; returns null if invalid or tampered.
+ * Verifies signature, payload schema, and expiration of a session token; returns null if invalid or tampered.
  */
 export function verifySessionToken(token: string | undefined | null): SessionPayload | null {
   if (!token || !token.includes(".")) return null;
-  const [encoded, providedSig] = token.split(".");
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [encoded, providedSig] = parts;
   if (!encoded || !providedSig) return null;
 
   const expectedSig = signData(encoded);
@@ -85,11 +94,37 @@ export function verifySessionToken(token: string | undefined | null): SessionPay
   }
 
   try {
-    const parsed = JSON.parse(fromBase64Url(encoded)) as SessionPayload;
-    if (!parsed.exp || parsed.exp < Math.floor(Date.now() / 1000)) {
+    const raw = JSON.parse(fromBase64Url(encoded)) as Partial<SessionPayload>;
+    if (
+      typeof raw.userId !== "string" ||
+      raw.userId.length === 0 ||
+      typeof raw.email !== "string" ||
+      raw.email.length === 0 ||
+      typeof raw.name !== "string" ||
+      typeof raw.workspaceId !== "string" ||
+      raw.workspaceId.length === 0 ||
+      typeof raw.exp !== "number" ||
+      !Number.isFinite(raw.exp)
+    ) {
       return null;
     }
-    return parsed;
+
+    const roleCheck = WorkspaceRoleSchema.safeParse(raw.role);
+    if (!roleCheck.success) return null;
+
+    if (raw.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+
+    return {
+      userId: raw.userId,
+      email: raw.email,
+      name: raw.name,
+      workspaceId: raw.workspaceId,
+      role: roleCheck.data,
+      isDemo: raw.isDemo === true,
+      exp: raw.exp,
+    };
   } catch {
     return null;
   }

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { generateProjectFiles } from "@/lib/ai/generator";
-import { hashPassword, verifyPassword } from "@/lib/auth/password";
+import { dummyVerifyPassword, hashPassword, verifyPassword } from "@/lib/auth/password";
 import {
   executeAppClone,
   executeWebsiteClone,
@@ -265,10 +265,7 @@ async function resolveWorkspace(workspaceIdOrSlug: string) {
     : await prisma.workspace.findUnique({ where: { slug: workspaceIdOrSlug } });
 
   if (found) return found;
-
-  const fallback = await prisma.workspace.findFirst({ orderBy: { createdAt: "asc" } });
-  if (!fallback) throw new Error("No workspace available.");
-  return fallback;
+  throw new Error("Workspace not found.");
 }
 
 async function resolveActor(actorAuthId: string) {
@@ -296,10 +293,25 @@ async function getPgCreditBalance(workspaceUuid: string): Promise<number> {
   return agg._sum.delta ?? 0;
 }
 
-export async function pgListWorkspaces(): Promise<WorkspaceSummary[]> {
+export async function pgListWorkspaces(actorEmail?: string): Promise<WorkspaceSummary[]> {
   await ensureSeededDatabase();
   const prisma = getPrismaClient();
-  const rows = await prisma.workspace.findMany({ orderBy: { createdAt: "asc" } });
+  const normalized = actorEmail?.trim().toLowerCase();
+
+  const rows = normalized
+    ? await prisma.workspace.findMany({
+        where: {
+          members: {
+            some: { user: { email: normalized } },
+          },
+        },
+        orderBy: { createdAt: "asc" },
+      })
+    : await prisma.workspace.findMany({
+        where: { slug: "ws_demo" },
+        orderBy: { createdAt: "asc" },
+      });
+
   return rows.map((ws) => ({
     id: ws.slug === "ws_demo" || ws.slug === "ws_agency" ? ws.slug : ws.id,
     name: ws.name,
@@ -344,6 +356,7 @@ export async function pgCreateWorkspace(
 export async function pgGetWorkspaceOverview(
   workspaceIdOrSlug: string,
   role: WorkspaceRole,
+  actorEmail?: string,
 ) {
   assertWorkspacePermission(role, "project:read");
   const prisma = getPrismaClient();
@@ -351,7 +364,7 @@ export async function pgGetWorkspaceOverview(
 
   const [workspaces, creditBalance, ledgerRows, auditRows, projectRows] =
     await Promise.all([
-      pgListWorkspaces(),
+      pgListWorkspaces(actorEmail),
       getPgCreditBalance(ws.id),
       prisma.creditLedger.findMany({
         where: { workspaceId: ws.id },
@@ -1276,7 +1289,7 @@ export async function pgRegisterUserAccount(input: {
   const name = input.name.trim();
 
   const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing && existing.passwordHash) {
+  if (existing) {
     throw new Error("An account with this email already exists.");
   }
 
@@ -1284,19 +1297,14 @@ export async function pgRegisterUserAccount(input: {
   const slug = `${slugify(name) || "workspace"}-${crypto.randomUUID().slice(0, 6)}`;
 
   const result = await prisma.$transaction(async (tx) => {
-    const user = existing
-      ? await tx.user.update({
-          where: { id: existing.id },
-          data: { name, passwordHash },
-        })
-      : await tx.user.create({
-          data: {
-            authProviderId: `local_${crypto.randomUUID().slice(0, 12)}`,
-            email,
-            name,
-            passwordHash,
-          },
-        });
+    const user = await tx.user.create({
+      data: {
+        authProviderId: `local_${crypto.randomUUID().slice(0, 12)}`,
+        email,
+        name,
+        passwordHash,
+      },
+    });
 
     const ws = await tx.workspace.create({
       data: {
@@ -1350,7 +1358,11 @@ export async function pgAuthenticateUserAccount(input: {
     },
   });
 
-  if (!user || !verifyPassword(input.password, user.passwordHash)) {
+  if (!user || !user.passwordHash) {
+    dummyVerifyPassword(input.password);
+    throw new Error("Invalid email or password.");
+  }
+  if (!verifyPassword(input.password, user.passwordHash)) {
     throw new Error("Invalid email or password.");
   }
 
