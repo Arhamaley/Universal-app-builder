@@ -77,20 +77,26 @@ export function BillingClient() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
       <TopNav activePath="/billing" creditBalance={data?.creditBalance} />
 
       <main className="max-w-4xl mx-auto p-6 space-y-6">
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-slate-900">Credits &amp; Plan</h1>
-          <span className="text-xs text-slate-500">Plan: {data?.workspace.planTier ?? "free"}</span>
+          <h1 className="text-xl font-semibold text-slate-900 dark:text-zinc-100">
+            Credits &amp; Plan
+          </h1>
+          <span className="text-xs text-slate-500 dark:text-zinc-400">
+            Plan: {data?.workspace.planTier ?? "free"}
+          </span>
         </div>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+        <section className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
           <div>
-            <div className="text-xs text-slate-500">Available Build &amp; Clone Credits</div>
-            <div className="text-2xl font-semibold text-slate-900 flex items-center gap-2 mt-1">
-              <Coins className="w-5 h-5 text-amber-600" />
+            <div className="text-xs text-slate-500 dark:text-zinc-400">
+              Available Build &amp; Clone Credits
+            </div>
+            <div className="text-2xl font-semibold text-slate-900 dark:text-zinc-100 flex items-center gap-2 mt-1">
+              <Coins className="w-5 h-5 text-amber-600 dark:text-amber-400" />
               {data ? `${data.creditBalance} credits` : "..."}
             </div>
           </div>
@@ -100,7 +106,7 @@ export function BillingClient() {
               type="button"
               disabled={busy !== null}
               onClick={() => handleAction("topup_100")}
-              className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+              className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:bg-slate-50 dark:hover:bg-zinc-800 text-xs font-medium text-slate-700 dark:text-zinc-200 cursor-pointer"
             >
               +100 Credits
             </button>
@@ -121,8 +127,8 @@ export function BillingClient() {
             className={cn(
               "text-xs rounded-lg px-3 py-2 border",
               feedback.type === "ok"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-rose-50 border-rose-200 text-rose-800",
+                ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300"
+                : "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300",
             )}
           >
             {feedback.text}
@@ -130,18 +136,24 @@ export function BillingClient() {
         )}
 
         <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-2.5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
               Credit History
             </h2>
             <div className="space-y-1.5 max-h-72 overflow-y-auto">
               {(data?.creditLedger ?? []).map((entry) => (
                 <div
                   key={entry.id}
-                  className="flex items-center justify-between text-xs py-2 border-b border-slate-100 last:border-0"
+                  className="flex items-center justify-between text-xs py-2 border-b border-slate-100 dark:border-zinc-800 last:border-0"
                 >
-                  <span className="font-mono text-slate-700">{entry.reason}</span>
-                  <span className={entry.delta >= 0 ? "text-emerald-700 font-medium" : "text-rose-600 font-medium"}>
+                  <span className="font-mono text-slate-700 dark:text-zinc-300">{entry.reason}</span>
+                  <span
+                    className={
+                      entry.delta >= 0
+                        ? "text-emerald-700 dark:text-emerald-400 font-medium"
+                        : "text-rose-600 dark:text-rose-400 font-medium"
+                    }
+                  >
                     {entry.delta >= 0 ? `+${entry.delta}` : entry.delta}
                   </span>
                 </div>
@@ -149,18 +161,18 @@ export function BillingClient() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-2.5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
               Activity Log
             </h2>
             <div className="space-y-1.5 max-h-72 overflow-y-auto">
               {(data?.auditLogs ?? []).map((log) => (
                 <div
                   key={log.id}
-                  className="text-xs py-2 border-b border-slate-100 last:border-0"
+                  className="text-xs py-2 border-b border-slate-100 dark:border-zinc-800 last:border-0"
                 >
-                  <span className="font-mono text-blue-700 block">{log.action}</span>
-                  <span className="text-slate-600">{log.summary}</span>
+                  <span className="font-mono text-blue-700 dark:text-blue-400 block">{log.action}</span>
+                  <span className="text-slate-600 dark:text-zinc-400">{log.summary}</span>
                 </div>
               ))}
             </div>

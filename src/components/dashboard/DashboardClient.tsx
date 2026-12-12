@@ -61,21 +61,17 @@ export function DashboardClient() {
   const [overview, setOverview] = useState<WorkspaceOverviewResponse | null>(null);
   const [signedOut, setSignedOut] = useState<boolean>(false);
 
-  // Minimal 2x2 selector: Clone vs Generate × Web (URL) vs App
   const [intent, setIntent] = useState<LandingIntent>("clone");
   const [target, setTarget] = useState<LandingTarget>("web");
 
-  // Clone Web (URL) state
   const [websiteUrl, setWebsiteUrl] = useState<string>("");
   const [websiteTweaks, setWebsiteTweaks] = useState<string>("");
   const [websiteCloneMode, setWebsiteCloneMode] = useState<"ai" | "blueprint">("ai");
 
-  // Clone App state
   const [selectedPresetId, setSelectedPresetId] = useState<string>(APP_CLONE_PRESETS[0].id);
   const [appTarget, setAppTarget] = useState<string>(APP_CLONE_PRESETS[0].name);
   const [appTweaks, setAppTweaks] = useState<string>("");
 
-  // Generate Web / App prompt state
   const [prompt, setPrompt] = useState<string>("");
 
   const [busy, setBusy] = useState<boolean>(false);
@@ -98,9 +94,7 @@ export function DashboardClient() {
           setOverview(data);
         }
       })
-      .catch(() => {
-        // Keep clean landing page interactive even if overview hasn't loaded
-      });
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -251,7 +245,7 @@ export function DashboardClient() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
       <TopNav
         activePath="/"
         creditBalance={overview?.creditBalance}
@@ -262,27 +256,24 @@ export function DashboardClient() {
 
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-12">
         <div className="w-full max-w-2xl space-y-6">
-          {/* Clean Centered Headline */}
           <div className="text-center space-y-2.5">
-            <span className="inline-block text-[11px] font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-600">
+            <span className="inline-block text-[11px] font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400">
               Website &amp; App Studio
             </span>
-            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-zinc-50">
               What do you want to clone or generate?
             </h1>
-            <p className="text-sm text-slate-500 max-w-lg mx-auto">
+            <p className="text-sm text-slate-500 dark:text-zinc-400 max-w-lg mx-auto">
               Choose whether to clone an existing link or app, or generate something brand new from a prompt.
             </p>
           </div>
 
-          {/* Single Focused Solid White Prompt Card */}
           <form
             onSubmit={handleSubmit}
-            className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5 sm:p-6 space-y-5"
+            className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm p-5 sm:p-6 space-y-5"
           >
-            {/* Step 1: Clone vs Generate + Web vs App */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-              <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-zinc-800">
+              <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
                 <button
                   type="button"
                   onClick={() => {
@@ -292,8 +283,8 @@ export function DashboardClient() {
                   className={cn(
                     "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer",
                     intent === "clone"
-                      ? "bg-slate-900 text-white shadow-xs"
-                      : "text-slate-600 hover:text-slate-900",
+                      ? "bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-xs"
+                      : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100",
                   )}
                 >
                   Clone Existing
@@ -307,15 +298,15 @@ export function DashboardClient() {
                   className={cn(
                     "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer",
                     intent === "generate"
-                      ? "bg-slate-900 text-white shadow-xs"
-                      : "text-slate-600 hover:text-slate-900",
+                      ? "bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-xs"
+                      : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100",
                   )}
                 >
                   Generate New
                 </button>
               </div>
 
-              <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200">
+              <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
                 <button
                   type="button"
                   onClick={() => {
@@ -325,11 +316,11 @@ export function DashboardClient() {
                   className={cn(
                     "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer",
                     target === "web"
-                      ? "bg-white text-slate-900 border border-slate-200 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900",
+                      ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-zinc-700 shadow-xs"
+                      : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100",
                   )}
                 >
-                  <Globe className="w-3.5 h-3.5 text-blue-600" />
+                  <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                   Web (URL)
                 </button>
                 <button
@@ -341,21 +332,20 @@ export function DashboardClient() {
                   className={cn(
                     "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer",
                     target === "app"
-                      ? "bg-white text-slate-900 border border-slate-200 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900",
+                      ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-zinc-700 shadow-xs"
+                      : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100",
                   )}
                 >
-                  <AppWindow className="w-3.5 h-3.5 text-slate-900" />
+                  <AppWindow className="w-3.5 h-3.5 text-slate-900 dark:text-zinc-100" />
                   App
                 </button>
               </div>
             </div>
 
-            {/* Dynamic Focused Body */}
             {intent === "clone" && target === "web" && (
               <div className="space-y-3.5">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-700 block">
+                  <label className="text-xs font-medium text-slate-700 dark:text-zinc-300 block">
                     Paste Website Link (URL)
                   </label>
                   <input
@@ -363,7 +353,7 @@ export function DashboardClient() {
                     value={websiteUrl}
                     onChange={(e) => setWebsiteUrl(e.target.value)}
                     placeholder="https://stripe.com"
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white transition"
+                    className="w-full rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-3.5 py-2.5 text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950 transition"
                   />
                 </div>
 
@@ -372,33 +362,33 @@ export function DashboardClient() {
                   value={websiteTweaks}
                   onChange={(e) => setWebsiteTweaks(e.target.value)}
                   placeholder="Optional edits (e.g. change brand name to StudioOne, clean light theme)"
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white transition"
+                  className="w-full rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-3.5 py-2 text-xs text-slate-800 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950 transition"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] text-slate-400">Sample URLs:</span>
+                    <span className="text-[11px] text-slate-400 dark:text-zinc-500">Sample URLs:</span>
                     {SAMPLE_URLS.map((sample) => (
                       <button
                         key={sample}
                         type="button"
                         onClick={() => setWebsiteUrl(sample)}
-                        className="text-[11px] px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition"
+                        className="text-[11px] px-2.5 py-1 rounded-md bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 cursor-pointer transition"
                       >
                         {sample.replace("https://", "")}
                       </button>
                     ))}
                   </div>
 
-                  <div className="inline-flex rounded-lg bg-slate-100 border border-slate-200 p-0.5 text-[11px]">
+                  <div className="inline-flex rounded-lg bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 p-0.5 text-[11px]">
                     <button
                       type="button"
                       onClick={() => setWebsiteCloneMode("ai")}
                       className={cn(
                         "px-2.5 py-1 rounded-md cursor-pointer transition",
                         websiteCloneMode === "ai"
-                          ? "bg-white text-slate-900 font-medium shadow-xs"
-                          : "text-slate-500",
+                          ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 font-medium shadow-xs"
+                          : "text-slate-500 dark:text-zinc-400",
                       )}
                     >
                       AI Full Replica
@@ -409,8 +399,8 @@ export function DashboardClient() {
                       className={cn(
                         "px-2.5 py-1 rounded-md cursor-pointer transition",
                         websiteCloneMode === "blueprint"
-                          ? "bg-white text-slate-900 font-medium shadow-xs"
-                          : "text-slate-500",
+                          ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 font-medium shadow-xs"
+                          : "text-slate-500 dark:text-zinc-400",
                       )}
                     >
                       Fast Structure
@@ -423,7 +413,7 @@ export function DashboardClient() {
             {intent === "clone" && target === "app" && (
               <div className="space-y-3.5">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-700 block">
+                  <label className="text-xs font-medium text-slate-700 dark:text-zinc-300 block">
                     Select an App Preset or Type Any App / URL
                   </label>
                   <div className="flex flex-wrap gap-1.5 pb-1">
@@ -441,8 +431,8 @@ export function DashboardClient() {
                           className={cn(
                             "text-[11px] px-2.5 py-1 rounded-lg border cursor-pointer transition",
                             active
-                              ? "border-slate-900 bg-slate-900 text-white font-medium"
-                              : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100",
+                              ? "border-slate-900 dark:border-zinc-100 bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950 font-medium"
+                              : "border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800",
                           )}
                         >
                           {preset.name}
@@ -455,7 +445,7 @@ export function DashboardClient() {
                     value={appTarget}
                     onChange={(e) => setAppTarget(e.target.value)}
                     placeholder="Spotify Music Player, Trello, Uber UI, or https://..."
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white transition"
+                    className="w-full rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-3.5 py-2.5 text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950 transition"
                   />
                 </div>
 
@@ -464,14 +454,14 @@ export function DashboardClient() {
                   value={appTweaks}
                   onChange={(e) => setAppTweaks(e.target.value)}
                   placeholder="Optional features to include (e.g. search bar, CSV export)"
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white transition"
+                  className="w-full rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-3.5 py-2 text-xs text-slate-800 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950 transition"
                 />
               </div>
             )}
 
             {intent === "generate" && (
               <div className="space-y-3">
-                <label className="text-xs font-medium text-slate-700 block">
+                <label className="text-xs font-medium text-slate-700 dark:text-zinc-300 block">
                   {target === "app"
                     ? "Describe the interactive app you want to generate"
                     : "Describe the website you want to generate"}
@@ -485,7 +475,7 @@ export function DashboardClient() {
                       ? "e.g. Build an interactive invoice & client billing tracker with status filters..."
                       : "e.g. Build a modern bakery website with menu sections, about page, and order form..."
                   }
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white resize-none transition"
+                  className="w-full rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 p-3.5 text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950 resize-none transition"
                 />
                 <div className="flex flex-wrap gap-1.5">
                   {(target === "app" ? APP_IDEAS : WEB_IDEAS).map((idea) => (
@@ -493,7 +483,7 @@ export function DashboardClient() {
                       key={idea}
                       type="button"
                       onClick={() => setPrompt(idea)}
-                      className="text-[11px] px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition text-left"
+                      className="text-[11px] px-2.5 py-1 rounded-md bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 cursor-pointer transition text-left"
                     >
                       {idea}
                     </button>
@@ -503,13 +493,13 @@ export function DashboardClient() {
             )}
 
             {errorMessage && (
-              <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+              <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg px-3 py-2">
                 {errorMessage}
               </p>
             )}
 
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
-              <span className="text-xs text-slate-400">
+            <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-3">
+              <span className="text-xs text-slate-400 dark:text-zinc-500">
                 {intent === "clone"
                   ? "Recreates layout & interactive controls"
                   : "Builds complete HTML, CSS & JS preview"}
@@ -552,7 +542,7 @@ export function DashboardClient() {
             <div className="text-center">
               <Link
                 href="/studio"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 transition"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 transition"
               >
                 Open your {overview.projects.length} saved project
                 {overview.projects.length === 1 ? "" : "s"} in Studio

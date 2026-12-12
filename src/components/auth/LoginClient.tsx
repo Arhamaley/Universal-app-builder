@@ -14,6 +14,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import type { WorkspaceRole } from "@/lib/validation/project";
 
 interface WorkspaceOption {
@@ -142,38 +143,43 @@ export function LoginClient() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col items-center justify-center p-6">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 flex flex-col items-center justify-center p-6">
       <div className="w-full max-w-md space-y-5">
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center">
-              <Layers className="w-4 h-4 text-white" />
+            <div className="w-9 h-9 rounded-xl bg-slate-900 dark:bg-zinc-100 flex items-center justify-center">
+              <Layers className="w-4 h-4 text-white dark:text-zinc-950" />
             </div>
             <div>
-              <div className="font-semibold text-sm tracking-tight text-slate-900">
+              <div className="font-semibold text-sm tracking-tight text-slate-900 dark:text-zinc-100">
                 Universal App Builder
               </div>
-              <div className="text-[11px] text-slate-500">Account &amp; Studio Access</div>
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Account &amp; Studio Access
+              </div>
             </div>
           </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 bg-white"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Home
-          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Home
+            </Link>
+          </div>
         </div>
 
         {/* Active Session Banner */}
         {currentSession && (
-          <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center justify-between gap-3 shadow-xs">
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 flex items-center justify-between gap-3 shadow-xs">
             <div className="min-w-0">
-              <div className="text-xs font-medium text-emerald-700 flex items-center gap-1.5">
+              <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 Signed in as {currentSession.name}
               </div>
-              <div className="text-[11px] text-slate-500 truncate mt-0.5">
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
                 {currentSession.email}
               </div>
             </div>
@@ -190,7 +196,7 @@ export function LoginClient() {
                 disabled={busy}
                 onClick={handleSignOut}
                 title="Sign out"
-                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 cursor-pointer"
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400 hover:text-rose-600 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
@@ -199,8 +205,8 @@ export function LoginClient() {
         )}
 
         {/* Primary Auth Card */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 border border-slate-200">
+        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-5 shadow-sm">
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
             <button
               type="button"
               onClick={() => {
@@ -210,8 +216,8 @@ export function LoginClient() {
               className={cn(
                 "py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer",
                 mode === "signin"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-500 hover:text-slate-900",
+                  ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-xs"
+                  : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100",
               )}
             >
               Sign In
@@ -225,8 +231,8 @@ export function LoginClient() {
               className={cn(
                 "py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer",
                 mode === "register"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-500 hover:text-slate-900",
+                  ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-xs"
+                  : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100",
               )}
             >
               Create Account
@@ -234,10 +240,10 @@ export function LoginClient() {
           </div>
 
           <div className="space-y-1">
-            <h1 className="text-lg font-semibold text-slate-900">
+            <h1 className="text-lg font-semibold text-slate-900 dark:text-zinc-100">
               {mode === "signin" ? "Welcome back" : "Create your account"}
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
               {mode === "signin"
                 ? "Sign in to save, clone, and deploy your projects."
                 : "New accounts include 100 free starter credits."}
@@ -247,7 +253,7 @@ export function LoginClient() {
           <form onSubmit={handleAuthSubmit} className="space-y-3.5">
             {mode === "register" && (
               <label className="block space-y-1 text-xs">
-                <span className="text-slate-700 font-medium">Full Name</span>
+                <span className="text-slate-700 dark:text-zinc-300 font-medium">Full Name</span>
                 <input
                   type="text"
                   required
@@ -255,25 +261,25 @@ export function LoginClient() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Alex Rivera"
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white"
+                  className="w-full rounded-lg bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-3 py-2 text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950"
                 />
               </label>
             )}
 
             <label className="block space-y-1 text-xs">
-              <span className="text-slate-700 font-medium">Email</span>
+              <span className="text-slate-700 dark:text-zinc-300 font-medium">Email</span>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@company.com"
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white"
+                className="w-full rounded-lg bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-3 py-2 text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950"
               />
             </label>
 
             <label className="block space-y-1 text-xs">
-              <span className="text-slate-700 font-medium">Password</span>
+              <span className="text-slate-700 dark:text-zinc-300 font-medium">Password</span>
               <input
                 type="password"
                 required
@@ -281,12 +287,12 @@ export function LoginClient() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === "register" ? "At least 8 characters" : "Enter password"}
-                className="w-full rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white"
+                className="w-full rounded-lg bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-3 py-2 text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950"
               />
             </label>
 
             {error && (
-              <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+              <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg px-3 py-2">
                 {error}
               </p>
             )}
@@ -309,23 +315,25 @@ export function LoginClient() {
             </button>
           </form>
 
-          <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1">
-            <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-zinc-400 pt-1">
+            <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>Passwords hashed with scrypt; HTTP-only HMAC sessions.</span>
           </div>
         </div>
 
         {/* Instant Demo Access */}
         {demoEnabled && (
-          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3 shadow-xs">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-700">Quick Demo Access</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-zinc-300">
+                Quick Demo Access
+              </span>
               {workspaces.length > 0 && (
                 <select
                   aria-label="Demo account"
                   value={demoWorkspaceId}
                   onChange={(e) => setDemoWorkspaceId(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-[11px] text-slate-700 max-w-[190px]"
+                  className="bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-md px-2 py-1 text-[11px] text-slate-700 dark:text-zinc-300 max-w-[190px]"
                 >
                   {workspaces.map((ws) => (
                     <option key={ws.id} value={ws.id}>
@@ -340,7 +348,7 @@ export function LoginClient() {
               type="button"
               disabled={busy}
               onClick={() => handleDemoPreset("owner")}
-              className="w-full py-2 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-900 cursor-pointer transition"
+              className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-medium text-slate-900 dark:text-zinc-100 cursor-pointer transition"
             >
               Continue with Instant Demo Account
             </button>
