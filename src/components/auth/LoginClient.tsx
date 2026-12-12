@@ -14,6 +14,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AnimatedBackdrop } from "@/components/theme/AnimatedBackdrop";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import type { WorkspaceRole } from "@/lib/validation/project";
 
@@ -143,11 +144,12 @@ export function LoginClient() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 flex flex-col items-center justify-center p-6">
-      <div className="w-full max-w-md space-y-5">
+    <div className="relative min-h-screen overflow-hidden bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 flex flex-col items-center justify-center p-6">
+      <AnimatedBackdrop />
+      <div className="relative z-10 w-full max-w-md space-y-5 animate-enter-up">
         <div className="flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 dark:bg-zinc-100 flex items-center justify-center">
+          <Link href={currentSession ? "/" : "/login"} className="flex items-center gap-2.5 group">
+            <div className="w-9 h-9 rounded-xl bg-slate-900 dark:bg-zinc-100 flex items-center justify-center transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3 shadow-xs">
               <Layers className="w-4 h-4 text-white dark:text-zinc-950" />
             </div>
             <div>
@@ -161,19 +163,21 @@ export function LoginClient() {
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Home
-            </Link>
+            {currentSession && (
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 transition"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Landing
+              </Link>
+            )}
           </div>
         </div>
 
         {/* Active Session Banner */}
         {currentSession && (
-          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 flex items-center justify-between gap-3 shadow-xs">
+          <div className="animate-enter-up rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 flex items-center justify-between gap-3 shadow-xs">
             <div className="min-w-0">
               <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -185,10 +189,10 @@ export function LoginClient() {
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Link
-                href="/studio"
-                className="inline-flex items-center gap-1 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg"
+                href="/"
+                className="inline-flex items-center gap-1 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg transition active:scale-[0.98]"
               >
-                Studio
+                Continue
                 <ArrowRight className="w-3 h-3" />
               </Link>
               <button
@@ -196,7 +200,7 @@ export function LoginClient() {
                 disabled={busy}
                 onClick={handleSignOut}
                 title="Sign out"
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400 hover:text-rose-600 cursor-pointer"
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400 hover:text-rose-600 cursor-pointer transition"
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
@@ -205,7 +209,7 @@ export function LoginClient() {
         )}
 
         {/* Primary Auth Card */}
-        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-5 shadow-sm">
+        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-5 shadow-sm transition-all duration-300 hover:border-slate-300 dark:hover:border-zinc-700">
           <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
             <button
               type="button"
@@ -327,7 +331,7 @@ export function LoginClient() {
 
         {/* Instant Demo Access */}
         {demoEnabled && (
-          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3 shadow-xs">
+          <div className="animate-enter-up-delay rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3 shadow-xs transition-all duration-300 hover:border-slate-300 dark:hover:border-zinc-700">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-slate-700 dark:text-zinc-300">
                 Quick Demo Access

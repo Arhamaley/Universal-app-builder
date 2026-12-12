@@ -15,6 +15,7 @@ import {
   Globe,
   History,
   Laptop,
+  LayoutGrid,
   Loader2,
   Lock,
   Plus,
@@ -25,6 +26,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { AnimatedBackdrop } from "@/components/theme/AnimatedBackdrop";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { APP_CLONE_PRESETS } from "@/lib/cloner/presets";
 import { buildSandboxedPreviewHtml, scanFilesForSecrets } from "@/lib/preview/bundler";
@@ -64,11 +66,36 @@ function normalizeHttpUrl(raw: string): string {
   return `https://${trimmed}`;
 }
 
+const WEBSITE_STARTERS = [
+  "Architecture firm portfolio website with project gallery & booking form",
+  "Modern restaurant site with interactive menu, cart & table reservation",
+  "SaaS product launch landing page with pricing toggle & FAQ accordion",
+];
+
+const APP_STARTERS = [
+  "Interactive personal budget & expense tracker with categories and charts",
+  "Kanban project board app with status columns, search & card creation",
+  "Habit & focus timer app with daily streaks, tasks & statistics",
+];
+
 const POLISH_SHORTCUTS = [
   "Make the layout cleaner and mobile-responsive",
   "Make all buttons, forms, search filters, and tabs interactive",
   "Refine colors, spacing, and typography contrast",
 ];
+
+function deriveProjectTitle(prompt: string, kind: "app" | "website"): string {
+  const words = prompt
+    .replace(/[^a-zA-Z0-9\s-]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 4);
+  if (words.length >= 2) {
+    return words.join(" ").slice(0, 48);
+  }
+  return kind === "app" ? "Generated App" : "Generated Website";
+}
 
 export function BuilderStudio() {
   const router = useRouter();
@@ -76,7 +103,11 @@ export function BuilderStudio() {
   const projectParam = searchParams.get("project");
   const templateParam = searchParams.get("template");
   const autoPromptParam = searchParams.get("autoprompt");
+  const typeParam = searchParams.get("type");
 
+  const [targetKind, setTargetKind] = useState<"app" | "website">(
+    typeParam === "app" ? "app" : "website",
+  );
   const [projectsList, setProjectsList] = useState<ProjectRecord[]>([]);
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [creditBalance, setCreditBalance] = useState<number>(100);
@@ -113,12 +144,19 @@ export function BuilderStudio() {
     async function bootstrap() {
       try {
         const listRes = await fetch("/api/projects");
+        if (listRes.status === 401) {
+          router.replace("/login");
+          return;
+        }
         const listData = (await listRes.json()) as {
           projects?: ProjectRecord[];
           creditBalance?: number;
         };
         if (active && listData.projects) {
           setProjectsList(listData.projects);
+        }
+        if (active && typeof listData.creditBalance === "number") {
+          setCreditBalance(listData.creditBalance);
         }
 
         if (projectParam) {
@@ -161,6 +199,15 @@ export function BuilderStudio() {
           }
         }
 
+        if (typeParam === "app" || typeParam === "website") {
+          if (active) {
+            setTargetKind(typeParam);
+            setProject(null);
+            setDraftFiles([]);
+          }
+          return;
+        }
+
         const first = listData.projects?.[0];
         if (active && first) {
           setProject(first);
@@ -181,7 +228,7 @@ export function BuilderStudio() {
     return () => {
       active = false;
     };
-  }, [projectParam, templateParam, router]);
+  }, [projectParam, templateParam, typeParam, router]);
 
   useEffect(() => {
     if (!busyMode) return;
@@ -209,9 +256,12 @@ export function BuilderStudio() {
   }, []);
 
   const executePrompt = useCallback(
-    async (targetProjectId: string, rawPrompt: string) => {
+    async (targetProjectId: string | null, rawPrompt: string) => {
       const prompt = rawPrompt.trim();
-      if (prompt.length < 3) return;
+      if (prompt.length < 3) {
+        setNotice({ type: "error", text: "Enter a prompt with at least 3 characters." });
+        return;
+      }
 
       setBusyMode("ai");
       setElapsedSec(0);
@@ -219,7 +269,29 @@ export function BuilderStudio() {
       setCanvasTab("preview");
 
       try {
-        const res = await fetch(`/api/projects/${targetProjectId}/generate`, {
+        let activeProjectId = targetProjectId;
+        if (!activeProjectId) {
+          const createRes = await fetch("/api/projects", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: deriveProjectTitle(prompt, targetKind),
+              framework: "static_html",
+            }),
+          });
+          const created = (await createRes.json()) as {
+            project?: ProjectRecord;
+            creditBalance?: number;
+            error?: string;
+          };
+          if (!createRes.ok || !created.project) {
+            setNotice({ type: "error", text: created.error ?? "Could not create project." });
+            return;
+          }
+          activeProjectId = created.project.id;
+        }
+
+        const res = await fetch(`/api/projects/${activeProjectId}/generate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ prompt }),
@@ -240,13 +312,16 @@ export function BuilderStudio() {
           data.project,
           `Built v${data.aiRun?.resultingVersion ?? data.project.activeVersionNumber} (${data.aiRun?.modelName ?? "AI"})`,
         );
+        if (!targetProjectId) {
+          router.replace(`/studio?project=${data.project.id}`);
+        }
       } catch {
         setNotice({ type: "error", text: "Network error during generation." });
       } finally {
         setBusyMode(null);
       }
     },
-    [applyUpdatedProject],
+    [applyUpdatedProject, router, targetKind],
   );
 
   useEffect(() => {
@@ -418,7 +493,6 @@ export function BuilderStudio() {
 
   async function handleCloneWebsite(e: React.FormEvent) {
     e.preventDefault();
-    if (!project) return;
     const normalized = normalizeHttpUrl(cloneUrl);
     if (!normalized) {
       setNotice({ type: "error", text: "Paste a website URL first." });
@@ -431,27 +505,43 @@ export function BuilderStudio() {
     setCanvasTab("preview");
 
     try {
-      const response = await fetch(`/api/projects/${project.id}/clone-url`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          url: normalized,
-          mode: cloneUrlMode,
-          customInstruction: cloneUrlTweaks.trim() || undefined,
-        }),
-      });
+      const response = project
+        ? await fetch(`/api/projects/${project.id}/clone-url`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              url: normalized,
+              mode: cloneUrlMode,
+              customInstruction: cloneUrlTweaks.trim() || undefined,
+            }),
+          })
+        : await fetch("/api/projects/quick-clone", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind: "website",
+              url: normalized,
+              mode: cloneUrlMode,
+              customInstruction: cloneUrlTweaks.trim() || undefined,
+            }),
+          });
       const data = (await response.json()) as {
         project?: ProjectRecord;
+        creditBalance?: number;
         sourceTitle?: string;
         error?: string;
       };
       if (!response.ok || !data.project) {
         setNotice({ type: "error", text: data.error ?? "Website clone failed." });
       } else {
+        if (typeof data.creditBalance === "number") setCreditBalance(data.creditBalance);
         applyUpdatedProject(
           data.project,
           `Cloned website: ${data.sourceTitle ?? normalized}`,
         );
+        if (!project) {
+          router.replace(`/studio?project=${data.project.id}`);
+        }
       }
     } catch {
       setNotice({ type: "error", text: "Unable to clone website URL." });
@@ -462,7 +552,6 @@ export function BuilderStudio() {
 
   async function handleCloneApp(e: React.FormEvent) {
     e.preventDefault();
-    if (!project) return;
     if (cloneAppTarget.trim().length < 2) {
       setNotice({ type: "error", text: "Enter an app name or URL." });
       return;
@@ -475,27 +564,43 @@ export function BuilderStudio() {
 
     try {
       const matched = APP_CLONE_PRESETS.find((p) => p.name === cloneAppTarget.trim());
-      const response = await fetch(`/api/projects/${project.id}/clone-app`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          appTarget: cloneAppTarget.trim(),
-          presetId: matched?.id,
-          customInstruction: cloneAppTweaks.trim() || undefined,
-        }),
-      });
+      const response = project
+        ? await fetch(`/api/projects/${project.id}/clone-app`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              appTarget: cloneAppTarget.trim(),
+              presetId: matched?.id,
+              customInstruction: cloneAppTweaks.trim() || undefined,
+            }),
+          })
+        : await fetch("/api/projects/quick-clone", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind: "app",
+              appTarget: cloneAppTarget.trim(),
+              presetId: matched?.id,
+              customInstruction: cloneAppTweaks.trim() || undefined,
+            }),
+          });
       const data = (await response.json()) as {
         project?: ProjectRecord;
+        creditBalance?: number;
         sourceTitle?: string;
         error?: string;
       };
       if (!response.ok || !data.project) {
         setNotice({ type: "error", text: data.error ?? "App clone failed." });
       } else {
+        if (typeof data.creditBalance === "number") setCreditBalance(data.creditBalance);
         applyUpdatedProject(
           data.project,
           `Cloned app: ${data.sourceTitle ?? cloneAppTarget}`,
         );
+        if (!project) {
+          router.replace(`/studio?project=${data.project.id}`);
+        }
       }
     } catch {
       setNotice({ type: "error", text: "Unable to clone app." });
@@ -504,34 +609,43 @@ export function BuilderStudio() {
     }
   }
 
+  const starterPrompts = targetKind === "app" ? APP_STARTERS : WEBSITE_STARTERS;
+  const activeBuildStep = elapsedSec < 2 ? 0 : elapsedSec < 5 ? 1 : 2;
   const busyLabel =
     busyMode === "clone_url"
       ? `Cloning website... (${elapsedSec}s)`
       : busyMode === "clone_app"
         ? `Cloning app... (${elapsedSec}s)`
-        : `Building update... (${elapsedSec}s)`;
+        : `Generating ${targetKind}... (${elapsedSec}s)`;
 
   return (
     <div className="flex flex-col h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
       {/* Crisp Solid Studio Top Bar */}
-      <header className="h-13 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 flex items-center justify-between gap-3 shrink-0">
+      <header className="h-13 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 flex items-center justify-between gap-3 shrink-0 z-20">
         <div className="flex items-center gap-2.5 min-w-0">
           <Link
             href="/"
             className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            New
+            Switch Mode
           </Link>
           <span className="text-slate-300 dark:text-zinc-700">/</span>
 
-          {projectsList.length > 1 && project ? (
+          {projectsList.length > 0 && project ? (
             <select
               aria-label="Select project"
               value={project.id}
-              onChange={(e) => router.push(`/studio?project=${e.target.value}`)}
-              className="max-w-[200px] rounded-lg bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 px-2.5 py-1 text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-blue-600"
+              onChange={(e) => {
+                if (e.target.value === "__new__") {
+                  router.push(`/studio?type=${targetKind}`);
+                } else {
+                  router.push(`/studio?project=${e.target.value}`);
+                }
+              }}
+              className="max-w-[210px] rounded-lg bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 px-2.5 py-1 text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-blue-600"
             >
+              <option value="__new__">+ Start Fresh {targetKind === "app" ? "App" : "Website"}</option>
               {projectsList.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -539,8 +653,13 @@ export function BuilderStudio() {
               ))}
             </select>
           ) : (
-            <span className="text-sm font-medium text-slate-900 dark:text-zinc-100 truncate">
-              {project?.name ?? "Loading..."}
+            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-900 dark:text-zinc-100 truncate">
+              {targetKind === "app" ? (
+                <Smartphone className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              ) : (
+                <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              )}
+              {project?.name ?? (targetKind === "app" ? "New App Studio" : "New Website Studio")}
             </span>
           )}
 
@@ -637,7 +756,43 @@ export function BuilderStudio() {
       {/* Clean 2-Pane Studio */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         {/* Left Control Sidebar */}
-        <aside className="lg:col-span-4 xl:col-span-3 border-r border-slate-200 dark:border-zinc-800 flex flex-col min-h-0 bg-white dark:bg-zinc-950">
+        <aside className="lg:col-span-4 xl:col-span-3 border-r border-slate-200 dark:border-zinc-800 flex flex-col min-h-0 bg-white dark:bg-zinc-950 z-10">
+          {/* App vs Website Target Selector */}
+          <div className="px-3 pt-2.5 pb-2 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-2 bg-white dark:bg-zinc-950">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 inline-flex items-center gap-1">
+              <LayoutGrid className="w-3 h-3" />
+              Target
+            </span>
+            <div className="grid grid-cols-2 p-0.5 rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setTargetKind("app")}
+                className={cn(
+                  "px-2.5 py-1 rounded-md text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-all duration-200",
+                  targetKind === "app"
+                    ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-xs"
+                    : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100",
+                )}
+              >
+                <Smartphone className="w-3 h-3" />
+                App
+              </button>
+              <button
+                type="button"
+                onClick={() => setTargetKind("website")}
+                className={cn(
+                  "px-2.5 py-1 rounded-md text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-all duration-200",
+                  targetKind === "website"
+                    ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-xs"
+                    : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100",
+                )}
+              >
+                <Globe className="w-3 h-3" />
+                Website
+              </button>
+            </div>
+          </div>
+
           <div className="p-2.5 border-b border-slate-200 dark:border-zinc-800 grid grid-cols-3 gap-1 bg-slate-50 dark:bg-zinc-900">
             <button
               type="button"
@@ -650,7 +805,7 @@ export function BuilderStudio() {
               )}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              Edit
+              Prompt
             </button>
             <button
               type="button"
@@ -695,49 +850,65 @@ export function BuilderStudio() {
             )}
 
             {sidebarTab === "ai" && (
-              <div className="space-y-4">
+              <div className="space-y-4 animate-enter-up">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (project) executePrompt(project.id, promptInput);
+                    executePrompt(project?.id ?? null, promptInput);
                   }}
                   className="space-y-2.5"
                 >
                   <label className="text-xs font-medium text-slate-700 dark:text-zinc-300 block">
-                    Describe what to change or add
+                    {project
+                      ? "Describe what to change or add"
+                      : targetKind === "app"
+                        ? "Describe the app you want to build"
+                        : "Describe the website you want to build"}
                   </label>
                   <textarea
                     value={promptInput}
                     onChange={(e) => setPromptInput(e.target.value)}
-                    rows={4}
-                    placeholder="e.g. Change hero title, add interactive FAQ and working pricing switch..."
-                    className="w-full rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-3 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950 resize-none"
+                    rows={5}
+                    placeholder={
+                      project
+                        ? "e.g. Change hero title, add interactive FAQ and working pricing switch..."
+                        : targetKind === "app"
+                          ? "e.g. Build an interactive finance dashboard with budget categories, filters, and dark mode..."
+                          : "e.g. Build a modern portfolio website with gallery, pricing plans, and contact booking..."
+                    }
+                    className="w-full rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-3 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950 resize-none transition"
                   />
                   <button
                     type="submit"
-                    disabled={!project || busyMode !== null}
-                    className="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white transition disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-1.5"
+                    disabled={busyMode !== null}
+                    className="w-full py-2.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white transition active:scale-[0.99] disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-1.5"
                   >
                     {busyMode === "ai" ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
                       <Sparkles className="w-3.5 h-3.5" />
                     )}
-                    {busyMode === "ai" ? `Updating (${elapsedSec}s)...` : "Apply Changes"}
+                    {busyMode === "ai"
+                      ? `Generating (${elapsedSec}s)...`
+                      : project
+                        ? "Apply Changes"
+                        : targetKind === "app"
+                          ? "Generate App & Preview"
+                          : "Generate Website & Preview"}
                   </button>
                 </form>
 
                 <div className="space-y-1.5 pt-3 border-t border-slate-100 dark:border-zinc-900">
                   <div className="text-[11px] text-slate-400 dark:text-zinc-500 font-medium">
-                    Quick improvements
+                    {project ? "Quick improvements" : "Try a starter prompt"}
                   </div>
-                  {POLISH_SHORTCUTS.map((tip) => (
+                  {(project ? POLISH_SHORTCUTS : starterPrompts).map((tip) => (
                     <button
                       key={tip}
                       type="button"
-                      disabled={!project || busyMode !== null}
+                      disabled={busyMode !== null}
                       onClick={() => setPromptInput(tip)}
-                      className="w-full text-left text-[11px] px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 cursor-pointer transition"
+                      className="w-full text-left text-[11px] px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 cursor-pointer transition hover:border-slate-300 dark:hover:border-zinc-700"
                     >
                       {tip}
                     </button>
@@ -747,7 +918,12 @@ export function BuilderStudio() {
             )}
 
             {sidebarTab === "clone" && (
-              <div className="space-y-5">
+              <div
+                className={cn(
+                  "flex gap-5 animate-enter-up",
+                  targetKind === "app" ? "flex-col-reverse" : "flex-col",
+                )}
+              >
                 <form
                   onSubmit={handleCloneWebsite}
                   className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 p-3 space-y-2.5"
@@ -782,8 +958,8 @@ export function BuilderStudio() {
                     </select>
                     <button
                       type="submit"
-                      disabled={!project || busyMode !== null}
-                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                      disabled={busyMode !== null}
+                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50 transition"
                     >
                       {busyMode === "clone_url" ? `Cloning (${elapsedSec}s)` : "Clone Site"}
                     </button>
@@ -805,7 +981,7 @@ export function BuilderStudio() {
                         type="button"
                         onClick={() => setCloneAppTarget(preset.name)}
                         className={cn(
-                          "text-[10px] px-2 py-0.5 rounded border cursor-pointer",
+                          "text-[10px] px-2 py-0.5 rounded border cursor-pointer transition",
                           cloneAppTarget === preset.name
                             ? "border-slate-900 dark:border-zinc-100 bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950"
                             : "border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-400",
@@ -831,8 +1007,8 @@ export function BuilderStudio() {
                   />
                   <button
                     type="submit"
-                    disabled={!project || busyMode !== null}
-                    className="w-full py-1.5 rounded-lg bg-slate-900 dark:bg-zinc-100 hover:bg-slate-800 dark:hover:bg-white text-xs font-semibold text-white dark:text-zinc-950 cursor-pointer disabled:opacity-50"
+                    disabled={busyMode !== null}
+                    className="w-full py-1.5 rounded-lg bg-slate-900 dark:bg-zinc-100 hover:bg-slate-800 dark:hover:bg-white text-xs font-semibold text-white dark:text-zinc-950 cursor-pointer disabled:opacity-50 transition"
                   >
                     {busyMode === "clone_app" ? `Cloning App (${elapsedSec}s)` : "Clone App"}
                   </button>
@@ -968,25 +1144,105 @@ export function BuilderStudio() {
           </div>
 
           {canvasTab === "preview" ? (
-            <div className="relative flex-1 p-4 flex items-center justify-center overflow-auto">
+            <div className="relative flex-1 p-4 flex items-center justify-center overflow-hidden">
+              <AnimatedBackdrop />
               {busyMode !== null && (
-                <div className="absolute inset-4 z-10 rounded-xl bg-white/90 dark:bg-zinc-950/90 border border-slate-200 dark:border-zinc-800 flex flex-col items-center justify-center gap-2.5 text-center p-6">
-                  <Loader2 className="w-7 h-7 text-blue-600 animate-spin" />
-                  <div className="text-sm font-medium text-slate-900 dark:text-zinc-100">
-                    {busyLabel}
+                <div className="absolute inset-4 z-20 rounded-xl bg-white/95 dark:bg-zinc-950/95 border border-slate-200 dark:border-zinc-800 flex flex-col items-center justify-center gap-4 text-center p-6 animate-enter-up">
+                  <div className="relative w-16 h-16 flex items-center justify-center">
+                    <svg
+                      viewBox="0 0 64 64"
+                      className="absolute inset-0 w-full h-full animate-orbit-slow text-blue-600 dark:text-blue-400"
+                    >
+                      <circle
+                        cx="32"
+                        cy="32"
+                        r="28"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeDasharray="8 6"
+                      />
+                    </svg>
+                    <Loader2 className="w-7 h-7 text-blue-600 dark:text-blue-400 animate-spin" />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                      {busyLabel}
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-[11px]">
+                      {[
+                        "Understanding prompt",
+                        "Generating layout & logic",
+                        "Rendering preview",
+                      ].map((stepLabel, idx) => (
+                        <span
+                          key={stepLabel}
+                          className={cn(
+                            "px-2.5 py-1 rounded-full border transition-all duration-300",
+                            idx <= activeBuildStep
+                              ? "border-blue-600 dark:border-blue-500 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-medium"
+                              : "border-slate-200 dark:border-zinc-800 text-slate-400 dark:text-zinc-500",
+                          )}
+                        >
+                          {stepLabel}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
-              <iframe
-                key={`${project?.id ?? "none"}-${project?.activeVersionNumber ?? 0}-${previewNonce}`}
-                title="Sandboxed app preview"
-                sandbox="allow-scripts"
-                srcDoc={previewHtml}
-                className={cn(
-                  "bg-white rounded-xl border border-slate-200 dark:border-zinc-800 shadow-sm transition-all h-full",
-                  viewport === "desktop" ? "w-full" : "w-[390px] max-w-full",
-                )}
-              />
+
+              {!project && draftFiles.length === 0 ? (
+                <div className="relative z-10 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center shadow-sm animate-enter-up space-y-5">
+                  <div className="mx-auto w-16 h-16 rounded-2xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 flex items-center justify-center animate-float-slow">
+                    {targetKind === "app" ? (
+                      <Smartphone className="w-8 h-8 text-blue-600 dark:text-blue-400" />
+                    ) : (
+                      <Globe className="w-8 h-8 text-blue-600 dark:text-blue-400" />
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="text-base font-semibold text-slate-900 dark:text-zinc-100">
+                      Live {targetKind === "app" ? "App" : "Website"} Preview Stage
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+                      Write a prompt on the left or switch to Clone to paste a live URL. Your interactive preview renders right here.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSidebarTab("ai");
+                        setPromptInput(starterPrompts[0]);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 text-xs font-semibold cursor-pointer transition"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Load Starter Prompt
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSidebarTab("clone")}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 px-3.5 py-2 text-xs font-medium cursor-pointer transition"
+                    >
+                      <Globe className="w-3.5 h-3.5" />
+                      Open Cloner
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <iframe
+                  key={`${project?.id ?? "none"}-${project?.activeVersionNumber ?? 0}-${previewNonce}`}
+                  title="Sandboxed app preview"
+                  sandbox="allow-scripts"
+                  srcDoc={previewHtml}
+                  className={cn(
+                    "relative z-10 animate-enter-up bg-white rounded-xl border border-slate-200 dark:border-zinc-800 shadow-sm transition-all duration-300 h-full",
+                    viewport === "desktop" ? "w-full" : "w-[390px] max-w-full",
+                  )}
+                />
+              )}
             </div>
           ) : (
             <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-zinc-950">

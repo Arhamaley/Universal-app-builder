@@ -68,4 +68,42 @@ describe("preview bundler and secret scanner", () => {
     expect(findings).toHaveLength(1);
     expect(findings[0]?.secretType).toBe("Stripe Live Secret Key");
   });
+
+  it("strips blocked external CDN stylesheet/script tags and protects $ patterns", () => {
+    const html = buildSandboxedPreviewHtml([
+      {
+        path: "index.html",
+        language: "html",
+        content:
+          '<html><head><link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet"><script src="https://cdn.tailwindcss.com"></script></head><body><h1>Hello</h1></body></html>',
+      },
+      {
+        path: "styles.css",
+        language: "css",
+        content: "h1 { color: #111; }",
+      },
+      {
+        path: "app.js",
+        language: "ts",
+        content: "const price = '$& $1 $$99';",
+      },
+    ]);
+
+    expect(html).not.toContain("fonts.googleapis.com");
+    expect(html).not.toContain("cdn.tailwindcss.com");
+    expect(html).toContain("const price = '$& $1 $$99';");
+  });
+
+  it("repairs truncated trailing HTML tags so injected preview scripts cannot leak as text", () => {
+    const html = buildSandboxedPreviewHtml([
+      {
+        path: "index.html",
+        language: "html",
+        content: '<!DOCTYPE html><html><head><title>Test</title></head><body><div class="broken',
+      },
+    ]);
+
+    expect(html).not.toContain('<div class="broken');
+    expect(html).toContain("<script>\n(function () {");
+  });
 });

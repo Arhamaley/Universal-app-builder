@@ -21,7 +21,7 @@ const SAAS_CSP = [
 
 /**
  * Next.js 16 Proxy: enforces strict CSRF verification on API mutations,
- * attaches hardened security headers/CSP, and protects authenticated pages.
+ * attaches hardened security headers/CSP, and routes unauthenticated users to /login first.
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -41,13 +41,14 @@ export function proxy(request: NextRequest) {
 
   const isLoggedOut = request.cookies.get("uab_logged_out")?.value === "1";
   const hasSessionCookie = Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value);
+  const isProtectedPage =
+    pathname === "/" || PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
-  if (
-    (isLoggedOut || !hasSessionCookie) &&
-    PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix))
-  ) {
+  if ((isLoggedOut || !hasSessionCookie) && isProtectedPage) {
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
+    if (pathname !== "/") {
+      loginUrl.searchParams.set("next", pathname);
+    }
     return NextResponse.redirect(loginUrl);
   }
 

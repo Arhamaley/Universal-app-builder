@@ -280,10 +280,14 @@ export function buildSandboxedPreviewHtml(files: readonly ProjectFile[]): string
     htmlFile?.content ??
     `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8" /></head><body><main style="font-family:system-ui;padding:24px;"><h2>Empty Project</h2><p>Enter a prompt to generate your application.</p></main></body></html>`;
 
-  // Remove external relative stylesheet/script tags that we inline directly into srcDoc
+  // Remove external relative stylesheet/script tags that we inline directly into srcDoc,
+  // plus external font/CSS/JS CDN links blocked by strict origin CSP inside srcDoc.
   baseHtml = baseHtml
     .replace(/<link[^>]+href=["'](?:\.\/)?[^"']+\.css["'][^>]*>/gi, "")
-    .replace(/<script[^>]+src=["'](?:\.\/)?[^"']+\.(?:js|ts)["'][^>]*>\s*<\/script>/gi, "");
+    .replace(/<link[^>]+rel=["'](?:preconnect|stylesheet)["'][^>]+href=["']https?:\/\/[^"']+["'][^>]*>/gi, "")
+    .replace(/<link[^>]+href=["']https?:\/\/[^"']+["'][^>]+rel=["'](?:preconnect|stylesheet)["'][^>]*>/gi, "")
+    .replace(/<script[^>]+src=["'][^"']+["'][^>]*>\s*<\/script>/gi, "")
+    .replace(/<[^>]*$/, "");
 
   const safeStyleTag = cssContent ? `<style>\n${cssContent}\n</style>` : "";
   const safeScriptTag = jsContent
@@ -293,10 +297,17 @@ export function buildSandboxedPreviewHtml(files: readonly ProjectFile[]): string
 
   const headInjection = `${SANDBOX_STORAGE_SHIM}\n${safeStyleTag}`;
 
-  if (baseHtml.includes("</head>") && baseHtml.includes("</body>")) {
+  if (/<\/head>/i.test(baseHtml) && /<\/body>/i.test(baseHtml)) {
     return baseHtml
-      .replace("</head>", `${headInjection}\n</head>`)
-      .replace("</body>", `${safeScriptTag}\n${navGuardTag}\n</body>`);
+      .replace(/<\/head>/i, () => `${headInjection}\n</head>`)
+      .replace(/<\/body>(?![\s\S]*<\/body>)/i, () => `${safeScriptTag}\n${navGuardTag}\n</body>`);
+  }
+
+  if (/<\/head>/i.test(baseHtml)) {
+    return (
+      baseHtml.replace(/<\/head>/i, () => `${headInjection}\n</head>`) +
+      `\n${safeScriptTag}\n${navGuardTag}\n</body></html>`
+    );
   }
 
   return `<!DOCTYPE html><html lang="en"><head>${headInjection}</head><body>${baseHtml}${safeScriptTag}\n${navGuardTag}</body></html>`;

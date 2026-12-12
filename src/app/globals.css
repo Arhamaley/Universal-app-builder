@@ -24,3 +24,63 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
 }
+
+@keyframes uabEnterUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes uabFloatSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, -22px, 0) scale(1.06);
+  }
+}
+
+@keyframes uabFloatReverse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-26px, 20px, 0) scale(0.95);
+  }
+}
+
+@keyframes uabOrbitSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-enter-up {
+  animation: uabEnterUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-enter-up-delay {
+  animation: uabEnterUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+.animate-float-slow {
+  animation: uabFloatSlow 14s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+  animation: uabFloatReverse 18s ease-in-out infinite;
+}
+
+.animate-orbit-slow {
+  animation: uabOrbitSpin 48s linear infinite;
+}

@@ -75,6 +75,14 @@ export function parseGeneratedOutput(
     }
 
     if (files.length > 0) {
+      const htmlFile = files.find((f) => f.path === "index.html" || f.language === "html");
+      if (
+        htmlFile &&
+        !rawText.includes("===END===") &&
+        !/<\/body>/i.test(htmlFile.content)
+      ) {
+        throw new Error("Truncated HTML output missing closing </body> tag.");
+      }
       return { summary, files };
     }
   }
@@ -637,12 +645,12 @@ async function requestGoogleModel(
   const requestBody = isGemma
     ? {
         contents: [{ role: "user", parts: [{ text: combinedPrompt }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 8192 },
+        generationConfig: { temperature: 0.3, maxOutputTokens: 16384 },
       }
     : {
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents: [{ role: "user", parts: [{ text: userPayload }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 8192 },
+        generationConfig: { temperature: 0.3, maxOutputTokens: 16384 },
       };
 
   try {
@@ -737,7 +745,9 @@ export async function generateProjectFiles(
   const systemInstruction =
     "You are an elite frontend product engineer inside Universal App Builder. " +
     "Build a complete, polished, responsive, 100% working interactive single-page website or web application matching the user's request. " +
-    "CRITICAL NAVIGATION & WORKING RULES:\n" +
+    "CRITICAL NAVIGATION & STYLING RULES:\n" +
+    "- Write ALL styling in self-contained semantic CSS inside styles.css (NEVER emit Tailwind utility classes or external CDNs like cdn.tailwindcss.com, fonts.googleapis.com, or font-awesome). Use crisp system fonts (`system-ui, -apple-system, sans-serif`) and lightweight inline `<svg>` icons.\n" +
+    "- Keep index.html clean and concise (<110 lines) so you ALWAYS complete all files (`index.html`, `styles.css`, `app.js`) before `===END===`.\n" +
     "- NEVER use dead route links like href=\"/about\", href=\"/menu\", href=\"contact.html\", or form action=\"/submit\".\n" +
     "- Every navigation item (Home, About, Menu, Services, Pricing, Contact, etc.) MUST use either <a href=\"#section-id\"> linked to a full <section id=\"section-id\"> OR JS view/tab switching (data-view) with complete realistic content inside EVERY view.\n" +
     "- Every button, filter, tab, search input, cart/booking widget, modal, and form MUST work completely in vanilla JS (app.js) with instant visual updates.\n" +
