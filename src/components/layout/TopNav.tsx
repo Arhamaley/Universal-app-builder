@@ -27,9 +27,9 @@ export function TopNav({
   onSignOut,
 }: TopNavProps) {
   return (
-    <header className="sticky top-0 z-20 h-14 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 sm:px-6 flex items-center justify-between gap-4">
-      <Link href="/" className="flex items-center gap-2.5 min-w-0">
-        <div className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-zinc-100 flex items-center justify-center shrink-0">
+    <header className="sticky top-0 z-20 h-14 border-b border-slate-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-4">
+      <Link href="/" className="flex items-center gap-2.5 min-w-0 group">
+        <div className="w-8 h-8 rounded-xl bg-slate-900 dark:bg-zinc-100 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3 shadow-xs">
           <Layers className="w-4 h-4 text-white dark:text-zinc-950" />
         </div>
         <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-zinc-100 truncate">
@@ -37,26 +37,28 @@ export function TopNav({
         </span>
       </Link>
 
-      <nav className="flex items-center gap-1 sm:gap-2 text-xs">
-        {NAV_ITEMS.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              "px-2.5 py-1.5 rounded-lg transition hidden sm:inline-block",
-              activePath === item.href
-                ? "bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 font-semibold"
-                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-50 dark:hover:bg-zinc-900",
-            )}
-          >
-            {item.label}
-          </Link>
-        ))}
+      <nav className="flex items-center gap-1.5 sm:gap-2 text-xs">
+        <div className="hidden sm:flex items-center gap-0.5 rounded-full bg-slate-100/90 dark:bg-zinc-900/90 border border-slate-200/80 dark:border-zinc-800 p-0.5">
+          {NAV_ITEMS.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "px-3 py-1 rounded-full transition-all duration-200",
+                activePath === item.href
+                  ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 font-semibold shadow-xs"
+                  : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100",
+              )}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
 
         {!signedOut && typeof creditBalance === "number" && (
           <Link
             href="/billing"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 font-medium"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 font-mono font-medium transition"
           >
             <Coins className="w-3.5 h-3.5" />
             {creditBalance}
@@ -68,7 +70,7 @@ export function TopNav({
         {signedOut ? (
           <Link
             href="/login"
-            className="bg-slate-900 dark:bg-zinc-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-zinc-950 font-medium px-3.5 py-1.5 rounded-lg transition"
+            className="bg-slate-900 dark:bg-zinc-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-zinc-950 font-semibold px-3.5 py-1.5 rounded-xl transition active:scale-[0.98]"
           >
             Sign In
           </Link>
@@ -76,14 +78,14 @@ export function TopNav({
           <div className="flex items-center gap-1.5 pl-1">
             <Link
               href="/studio"
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-3.5 py-1.5 rounded-lg transition"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-3.5 py-1.5 rounded-xl shadow-xs transition active:scale-[0.98]"
             >
               Studio
             </Link>
             {userName && (
               <Link
                 href="/login"
-                className="hidden sm:inline-block text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 px-2 py-1"
+                className="hidden sm:inline-block text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 px-2 py-1 font-medium"
               >
                 {userName.split(" ")[0]}
               </Link>
@@ -93,7 +95,7 @@ export function TopNav({
                 type="button"
                 onClick={onSignOut}
                 title="Sign out"
-                className="p-1.5 text-slate-400 hover:text-slate-800 dark:text-zinc-500 dark:hover:text-zinc-200 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 dark:text-zinc-500 dark:hover:text-zinc-200 dark:hover:bg-zinc-900 cursor-pointer transition"
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>

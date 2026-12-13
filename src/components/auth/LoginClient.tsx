@@ -209,10 +209,10 @@ export function LoginClient() {
         )}
 
         {/* Primary Auth Card */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-lg transition-all duration-300 hover:border-slate-300 dark:hover:border-zinc-700">
+        <div className="overflow-hidden rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl shadow-2xl transition-all duration-300 hover:border-slate-300 dark:hover:border-zinc-700">
           <div className="h-1 w-full bg-blue-600 dark:bg-blue-500" />
-          <div className="p-6 space-y-5">
-            <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+          <div className="p-6 sm:p-7 space-y-5">
+            <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-100/90 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
             <button
               type="button"
               onClick={() => {
@@ -310,7 +310,7 @@ export function LoginClient() {
             <button
               type="submit"
               disabled={busy}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white transition disabled:opacity-50 cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-50 cursor-pointer"
             >
               {mode === "register" ? (
                 <UserPlus className="w-4 h-4" />
@@ -334,9 +334,10 @@ export function LoginClient() {
 
         {/* Instant Demo Access */}
         {demoEnabled && (
-          <div className="animate-enter-up-delay rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3 shadow-xs transition-all duration-300 hover:border-slate-300 dark:hover:border-zinc-700">
+          <div className="animate-enter-up-delay rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-xl p-4 space-y-3 shadow-lg transition-all duration-300 hover:border-slate-300 dark:hover:border-zinc-700">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-700 dark:text-zinc-300">
+              <span className="text-xs font-semibold text-slate-800 dark:text-zinc-200 inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Quick Demo Access
               </span>
               {workspaces.length > 0 && (

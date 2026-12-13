@@ -650,7 +650,7 @@ export function BuilderStudio() {
   return (
     <div className="flex flex-col h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
       {/* Crisp Solid Studio Top Bar */}
-      <header className="h-13 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 flex items-center justify-between gap-3 shrink-0 z-20">
+      <header className="h-14 border-b border-slate-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md px-4 flex items-center justify-between gap-3 shrink-0 z-20">
         <div className="flex items-center gap-2.5 min-w-0">
           <Link
             href="/"
@@ -887,50 +887,57 @@ export function BuilderStudio() {
                   }}
                   className="space-y-2.5"
                 >
-                  <label className="text-xs font-medium text-slate-700 dark:text-zinc-300 block">
+                  <label className="text-xs font-semibold text-slate-800 dark:text-zinc-200 block">
                     {project
                       ? "Describe what to change or add"
                       : targetKind === "app"
                         ? "Describe the app you want to build"
                         : "Describe the website you want to build"}
                   </label>
-                  <textarea
-                    value={promptInput}
-                    onChange={(e) => setPromptInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && busyMode === null) {
-                        e.preventDefault();
-                        executePrompt(project?.id ?? null, promptInput);
+                  <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-900/80 p-2.5 space-y-2 transition-all duration-200 focus-within:border-blue-600 focus-within:bg-white dark:focus-within:bg-zinc-950 focus-within:ring-4 focus-within:ring-blue-600/10">
+                    <textarea
+                      value={promptInput}
+                      onChange={(e) => setPromptInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && busyMode === null) {
+                          e.preventDefault();
+                          executePrompt(project?.id ?? null, promptInput);
+                        }
+                      }}
+                      rows={5}
+                      placeholder={
+                        project
+                          ? "e.g. Change hero title, add interactive FAQ and working pricing switch..."
+                          : targetKind === "app"
+                            ? "e.g. Build an interactive finance dashboard with budget categories, filters, and dark mode..."
+                            : "e.g. Build a modern portfolio website with gallery, pricing plans, and contact booking..."
                       }
-                    }}
-                    rows={5}
-                    placeholder={
-                      project
-                        ? "e.g. Change hero title, add interactive FAQ and working pricing switch..."
-                        : targetKind === "app"
-                          ? "e.g. Build an interactive finance dashboard with budget categories, filters, and dark mode..."
-                          : "e.g. Build a modern portfolio website with gallery, pricing plans, and contact booking..."
-                    }
-                    className="w-full rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-3 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950 resize-none transition"
-                  />
-                  <button
-                    type="submit"
-                    disabled={busyMode !== null}
-                    className="w-full py-2.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white transition active:scale-[0.99] disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-1.5"
-                  >
-                    {busyMode === "ai" ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Sparkles className="w-3.5 h-3.5" />
-                    )}
-                    {busyMode === "ai"
-                      ? `Generating (${elapsedSec}s)...`
-                      : project
-                        ? "Apply Changes"
-                        : targetKind === "app"
-                          ? "Generate App & Preview"
-                          : "Generate Website & Preview"}
-                  </button>
+                      className="w-full bg-transparent px-1 py-0.5 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none resize-none"
+                    />
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 dark:border-zinc-800/80">
+                      <span className="text-[10px] font-mono text-slate-400 dark:text-zinc-500">
+                        Ctrl+Enter
+                      </span>
+                      <button
+                        type="submit"
+                        disabled={busyMode !== null}
+                        className="py-1.5 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white shadow-xs transition active:scale-[0.98] disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-1.5"
+                      >
+                        {busyMode === "ai" ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-3.5 h-3.5" />
+                        )}
+                        {busyMode === "ai"
+                          ? `Generating (${elapsedSec}s)...`
+                          : project
+                            ? "Apply Changes"
+                            : targetKind === "app"
+                              ? "Generate App"
+                              : "Generate Website"}
+                      </button>
+                    </div>
+                  </div>
                 </form>
 
                 <div className="space-y-1.5 pt-3 border-t border-slate-100 dark:border-zinc-900">
@@ -1274,16 +1281,18 @@ export function BuilderStudio() {
                   )}
                 >
                   {/* Stylish Browser Preview Chrome */}
-                  <div className="h-9 shrink-0 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 px-3 flex items-center justify-between gap-3">
+                  <div className="h-10 shrink-0 border-b border-slate-200/80 dark:border-zinc-800/80 bg-slate-50/90 dark:bg-zinc-900/90 backdrop-blur-md px-3.5 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
                       <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                     </div>
-                    <div className="flex-1 max-w-sm mx-auto rounded-md border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 py-0.5 text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate text-center">
-                      preview://{project?.slug ?? targetKind}
+                    <div className="flex-1 max-w-md mx-auto rounded-lg border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1 text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate text-center inline-flex items-center justify-center gap-1.5">
+                      <Lock className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="truncate">preview://{project?.slug ?? targetKind}</span>
                     </div>
-                    <div className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full shrink-0">
+                    <div className="inline-flex items-center gap-1.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-full shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                       {lastDurationSec ? `Ready · ${lastDurationSec}s` : "Live"}
                     </div>
                   </div>

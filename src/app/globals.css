@@ -23,12 +23,24 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Sleek thin scrollbars across Studio and panels */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+html.dark * {
+  scrollbar-color: rgba(113, 113, 122, 0.4) transparent;
 }
 
 @keyframes uabEnterUp {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.985);
+    transform: translateY(16px) scale(0.985);
   }
   100% {
     opacity: 1;
@@ -65,12 +77,25 @@ body {
   }
 }
 
+@keyframes uabOrbitReverse {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
 .animate-enter-up {
-  animation: uabEnterUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: uabEnterUp 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-enter-up-delay {
-  animation: uabEnterUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+  animation: uabEnterUp 0.64s cubic-bezier(0.16, 1, 0.3, 1) 0.09s both;
+}
+
+.animate-enter-up-late {
+  animation: uabEnterUp 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
 }
 
 .animate-float-slow {
@@ -82,5 +107,21 @@ body {
 }
 
 .animate-orbit-slow {
-  animation: uabOrbitSpin 48s linear infinite;
+  animation: uabOrbitSpin 52s linear infinite;
+}
+
+.animate-orbit-reverse {
+  animation: uabOrbitReverse 38s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter-up,
+  .animate-enter-up-delay,
+  .animate-enter-up-late,
+  .animate-float-slow,
+  .animate-float-reverse,
+  .animate-orbit-slow,
+  .animate-orbit-reverse {
+    animation: none !important;
+  }
 }
