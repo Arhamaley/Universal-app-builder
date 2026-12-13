@@ -6,6 +6,8 @@ import { createProject, saveProjectSnapshot } from "@/lib/projects/service";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { assertWorkspacePermission } from "@/lib/security/rbac";
 
+export const maxDuration = 60;
+
 const QuickCloneSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("website"),

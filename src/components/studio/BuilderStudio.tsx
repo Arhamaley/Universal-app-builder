@@ -97,6 +97,18 @@ function deriveProjectTitle(prompt: string, kind: "app" | "website"): string {
   return kind === "app" ? "Generated App" : "Generated Website";
 }
 
+async function safeReadJson<T>(res: Response): Promise<T & { error?: string }> {
+  try {
+    return (await res.json()) as T & { error?: string };
+  } catch {
+    return {
+      error: res.ok
+        ? "Invalid server response."
+        : `Server returned HTTP ${res.status}. Please retry.`,
+    } as T & { error?: string };
+  }
+}
+
 export function BuilderStudio() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -136,6 +148,7 @@ export function BuilderStudio() {
 
   const [notice, setNotice] = useState<{ type: "ok" | "error"; text: string } | null>(null);
   const [busyMode, setBusyMode] = useState<"ai" | "clone_url" | "clone_app" | null>(null);
+  const [lastDurationSec, setLastDurationSec] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   useEffect(() => {
@@ -263,6 +276,7 @@ export function BuilderStudio() {
         return;
       }
 
+      const startedAt = Date.now();
       setBusyMode("ai");
       setElapsedSec(0);
       setNotice(null);
@@ -274,16 +288,16 @@ export function BuilderStudio() {
           const createRes = await fetch("/api/projects", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(15_000),
             body: JSON.stringify({
               name: deriveProjectTitle(prompt, targetKind),
               framework: "static_html",
             }),
           });
-          const created = (await createRes.json()) as {
+          const created = await safeReadJson<{
             project?: ProjectRecord;
             creditBalance?: number;
-            error?: string;
-          };
+          }>(createRes);
           if (!createRes.ok || !created.project) {
             setNotice({ type: "error", text: created.error ?? "Could not create project." });
             return;
@@ -294,19 +308,20 @@ export function BuilderStudio() {
         const res = await fetch(`/api/projects/${activeProjectId}/generate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(45_000),
           body: JSON.stringify({ prompt }),
         });
-        const data = (await res.json()) as {
+        const data = await safeReadJson<{
           project?: ProjectRecord;
           creditBalance?: number;
           aiRun?: { creditsCharged: number; modelName?: string; resultingVersion: number };
-          error?: string;
-        };
+        }>(res);
         if (!res.ok || !data.project) {
           setNotice({ type: "error", text: data.error ?? "Generation failed." });
           return;
         }
         if (typeof data.creditBalance === "number") setCreditBalance(data.creditBalance);
+        setLastDurationSec(((Date.now() - startedAt) / 1000).toFixed(1));
         setPromptInput("");
         applyUpdatedProject(
           data.project,
@@ -499,6 +514,7 @@ export function BuilderStudio() {
       return;
     }
 
+    const startedAt = Date.now();
     setBusyMode("clone_url");
     setElapsedSec(0);
     setNotice(null);
@@ -509,6 +525,7 @@ export function BuilderStudio() {
         ? await fetch(`/api/projects/${project.id}/clone-url`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(45_000),
             body: JSON.stringify({
               url: normalized,
               mode: cloneUrlMode,
@@ -518,6 +535,7 @@ export function BuilderStudio() {
         : await fetch("/api/projects/quick-clone", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(45_000),
             body: JSON.stringify({
               kind: "website",
               url: normalized,
@@ -525,16 +543,16 @@ export function BuilderStudio() {
               customInstruction: cloneUrlTweaks.trim() || undefined,
             }),
           });
-      const data = (await response.json()) as {
+      const data = await safeReadJson<{
         project?: ProjectRecord;
         creditBalance?: number;
         sourceTitle?: string;
-        error?: string;
-      };
+      }>(response);
       if (!response.ok || !data.project) {
         setNotice({ type: "error", text: data.error ?? "Website clone failed." });
       } else {
         if (typeof data.creditBalance === "number") setCreditBalance(data.creditBalance);
+        setLastDurationSec(((Date.now() - startedAt) / 1000).toFixed(1));
         applyUpdatedProject(
           data.project,
           `Cloned website: ${data.sourceTitle ?? normalized}`,
@@ -557,6 +575,7 @@ export function BuilderStudio() {
       return;
     }
 
+    const startedAt = Date.now();
     setBusyMode("clone_app");
     setElapsedSec(0);
     setNotice(null);
@@ -568,6 +587,7 @@ export function BuilderStudio() {
         ? await fetch(`/api/projects/${project.id}/clone-app`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(45_000),
             body: JSON.stringify({
               appTarget: cloneAppTarget.trim(),
               presetId: matched?.id,
@@ -577,6 +597,7 @@ export function BuilderStudio() {
         : await fetch("/api/projects/quick-clone", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(45_000),
             body: JSON.stringify({
               kind: "app",
               appTarget: cloneAppTarget.trim(),
@@ -584,16 +605,16 @@ export function BuilderStudio() {
               customInstruction: cloneAppTweaks.trim() || undefined,
             }),
           });
-      const data = (await response.json()) as {
+      const data = await safeReadJson<{
         project?: ProjectRecord;
         creditBalance?: number;
         sourceTitle?: string;
-        error?: string;
-      };
+      }>(response);
       if (!response.ok || !data.project) {
         setNotice({ type: "error", text: data.error ?? "App clone failed." });
       } else {
         if (typeof data.creditBalance === "number") setCreditBalance(data.creditBalance);
+        setLastDurationSec(((Date.now() - startedAt) / 1000).toFixed(1));
         applyUpdatedProject(
           data.project,
           `Cloned app: ${data.sourceTitle ?? cloneAppTarget}`,
@@ -868,6 +889,12 @@ export function BuilderStudio() {
                   <textarea
                     value={promptInput}
                     onChange={(e) => setPromptInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && busyMode === null) {
+                        e.preventDefault();
+                        executePrompt(project?.id ?? null, promptInput);
+                      }
+                    }}
                     rows={5}
                     placeholder={
                       project
@@ -1232,16 +1259,34 @@ export function BuilderStudio() {
                   </div>
                 </div>
               ) : (
-                <iframe
-                  key={`${project?.id ?? "none"}-${project?.activeVersionNumber ?? 0}-${previewNonce}`}
-                  title="Sandboxed app preview"
-                  sandbox="allow-scripts"
-                  srcDoc={previewHtml}
+                <div
                   className={cn(
-                    "relative z-10 animate-enter-up bg-white rounded-xl border border-slate-200 dark:border-zinc-800 shadow-sm transition-all duration-300 h-full",
+                    "relative z-10 animate-enter-up flex flex-col rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-xl overflow-hidden transition-all duration-300 h-full",
                     viewport === "desktop" ? "w-full" : "w-[390px] max-w-full",
                   )}
-                />
+                >
+                  {/* Stylish Browser Preview Chrome */}
+                  <div className="h-9 shrink-0 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 px-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                    </div>
+                    <div className="flex-1 max-w-sm mx-auto rounded-md border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 py-0.5 text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate text-center">
+                      preview://{project?.slug ?? targetKind}
+                    </div>
+                    <div className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full shrink-0">
+                      {lastDurationSec ? `Ready · ${lastDurationSec}s` : "Live"}
+                    </div>
+                  </div>
+                  <iframe
+                    key={`${project?.id ?? "none"}-${project?.activeVersionNumber ?? 0}-${previewNonce}`}
+                    title="Sandboxed app preview"
+                    sandbox="allow-scripts"
+                    srcDoc={previewHtml}
+                    className="flex-1 w-full bg-white"
+                  />
+                </div>
               )}
             </div>
           ) : (

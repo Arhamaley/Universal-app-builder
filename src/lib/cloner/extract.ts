@@ -551,7 +551,7 @@ export async function fetchPublicUrlBlueprint(rawUrl: string): Promise<Extracted
 
   let currentUrl = initialCheck.normalizedUrl;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 7000);
+  const timeout = setTimeout(() => controller.abort(), 5000);
 
   try {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -602,7 +602,7 @@ export async function fetchPublicUrlBlueprint(rawUrl: string): Promise<Extracted
     throw new Error("Unable to resolve target URL.");
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
-      throw new Error("Timed out fetching target URL (7s limit).");
+      throw new Error("Timed out fetching target URL (5s limit).");
     }
     throw err;
   } finally {

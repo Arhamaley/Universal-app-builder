@@ -4,6 +4,8 @@ import { getActiveSession } from "@/lib/auth/request-context";
 import { cloneUrlIntoProject } from "@/lib/projects/service";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 
+export const maxDuration = 60;
+
 const CloneUrlBodySchema = z.object({
   url: z.string().trim().min(1, "Please enter a public URL.").max(2048),
   mode: z.enum(["ai", "blueprint"]).optional(),

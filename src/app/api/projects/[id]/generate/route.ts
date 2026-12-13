@@ -4,6 +4,8 @@ import { getActiveSession } from "@/lib/auth/request-context";
 import { runProjectAiPrompt } from "@/lib/projects/service";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 
+export const maxDuration = 60;
+
 const GenerateBodySchema = z.object({
   prompt: z.string().trim().min(3, "Describe what you want to build or change.").max(4000),
 });

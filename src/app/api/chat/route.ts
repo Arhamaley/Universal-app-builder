@@ -4,6 +4,8 @@ import { generateChatReply } from "@/lib/ai/chatbot";
 import { getActiveSession } from "@/lib/auth/request-context";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
+export const maxDuration = 60;
+
 const ChatRequestSchema = z.object({
   messages: z
     .array(

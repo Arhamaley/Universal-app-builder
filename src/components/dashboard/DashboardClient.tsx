@@ -85,15 +85,16 @@ export function DashboardClient() {
           {/* Header */}
           <div className="animate-enter-up space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-slate-600 dark:text-zinc-300 shadow-xs">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>AI Cloning &amp; Generation Studio</span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
+            <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
               What do you want to clone or generate?
             </h1>
             <p className="text-sm text-slate-500 dark:text-zinc-400 max-w-lg mx-auto">
-              Pick App or Website to open the studio with prompt engineering, cloning, and instant live preview.
+              Pick App or Website to open the studio with rapid prompt synthesis, URL cloning, and instant live preview.
             </p>
           </div>
 
@@ -105,20 +106,26 @@ export function DashboardClient() {
               onClick={() => handleSelectTarget("app")}
               disabled={checkingAuth || navigatingTo !== null}
               aria-label="App - Clone or generate an interactive app"
-              className="group relative rounded-3xl border-2 border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center shadow-sm transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-blue-600 dark:hover:border-blue-500 hover:shadow-xl active:scale-[0.98] cursor-pointer disabled:opacity-70"
+              className="group relative overflow-hidden rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center shadow-md transition-all duration-300 ease-out hover:-translate-y-2 hover:border-blue-600 dark:hover:border-blue-500 hover:shadow-2xl active:scale-[0.98] cursor-pointer disabled:opacity-70"
             >
-              <div className="mx-auto w-24 h-24 rounded-2xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 flex items-center justify-center mb-6 transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-blue-600 group-hover:border-blue-600 dark:group-hover:bg-blue-600 dark:group-hover:border-blue-500">
+              <div className="absolute top-0 inset-x-0 h-1 bg-blue-600 dark:bg-blue-500 opacity-80 group-hover:opacity-100 transition-opacity" />
+              <div className="mx-auto w-24 h-24 rounded-2xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 ring-4 ring-slate-100/70 dark:ring-zinc-900 flex items-center justify-center mb-6 transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-blue-600 group-hover:border-blue-600 group-hover:ring-blue-100 dark:group-hover:bg-blue-600 dark:group-hover:border-blue-500 dark:group-hover:ring-blue-950/60">
                 <Smartphone className="w-11 h-11 text-slate-800 dark:text-zinc-100 transition-colors duration-300 group-hover:text-white" />
               </div>
 
-              <div className="text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-                App
+              <div className="flex items-center justify-center gap-2">
+                <span className="text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
+                  App
+                </span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                  Interactive
+                </span>
               </div>
-              <p className="mt-2 text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
-                Interactive tools, SaaS workspaces, dashboards &amp; app clones
+              <p className="mt-2.5 text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+                SaaS dashboards, productivity tools, AI utilities &amp; app clones
               </p>
 
-              <div className="mt-6 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition-all duration-300 group-hover:bg-blue-600 group-hover:text-white dark:group-hover:bg-blue-500 dark:group-hover:text-white">
+              <div className="mt-6 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950 px-5 py-2.5 text-xs font-semibold transition-all duration-300 group-hover:bg-blue-600 group-hover:text-white dark:group-hover:bg-blue-500 dark:group-hover:text-white">
                 <span>{navigatingTo === "app" ? "Opening Studio..." : "Open App Studio"}</span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
               </div>
@@ -130,20 +137,26 @@ export function DashboardClient() {
               onClick={() => handleSelectTarget("website")}
               disabled={checkingAuth || navigatingTo !== null}
               aria-label="Website - Clone a live URL or generate a website"
-              className="group relative rounded-3xl border-2 border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center shadow-sm transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-blue-600 dark:hover:border-blue-500 hover:shadow-xl active:scale-[0.98] cursor-pointer disabled:opacity-70"
+              className="group relative overflow-hidden rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center shadow-md transition-all duration-300 ease-out hover:-translate-y-2 hover:border-emerald-600 dark:hover:border-emerald-500 hover:shadow-2xl active:scale-[0.98] cursor-pointer disabled:opacity-70"
             >
-              <div className="mx-auto w-24 h-24 rounded-2xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 flex items-center justify-center mb-6 transition-all duration-300 ease-out group-hover:scale-110 group-hover:rotate-3 group-hover:bg-blue-600 group-hover:border-blue-600 dark:group-hover:bg-blue-600 dark:group-hover:border-blue-500">
+              <div className="absolute top-0 inset-x-0 h-1 bg-emerald-600 dark:bg-emerald-500 opacity-80 group-hover:opacity-100 transition-opacity" />
+              <div className="mx-auto w-24 h-24 rounded-2xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 ring-4 ring-slate-100/70 dark:ring-zinc-900 flex items-center justify-center mb-6 transition-all duration-300 ease-out group-hover:scale-110 group-hover:rotate-3 group-hover:bg-emerald-600 group-hover:border-emerald-600 group-hover:ring-emerald-100 dark:group-hover:bg-emerald-600 dark:group-hover:border-emerald-500 dark:group-hover:ring-emerald-950/60">
                 <Globe className="w-11 h-11 text-slate-800 dark:text-zinc-100 transition-colors duration-300 group-hover:text-white" />
               </div>
 
-              <div className="text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-                Website
+              <div className="flex items-center justify-center gap-2">
+                <span className="text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
+                  Website
+                </span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  URL Clone
+                </span>
               </div>
-              <p className="mt-2 text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
-                Paste any live website URL to clone or generate multi-page sites
+              <p className="mt-2.5 text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+                Paste any live website URL to clone or generate responsive sites
               </p>
 
-              <div className="mt-6 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition-all duration-300 group-hover:bg-blue-600 group-hover:text-white dark:group-hover:bg-blue-500 dark:group-hover:text-white">
+              <div className="mt-6 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950 px-5 py-2.5 text-xs font-semibold transition-all duration-300 group-hover:bg-emerald-600 group-hover:text-white dark:group-hover:bg-emerald-500 dark:group-hover:text-white">
                 <span>{navigatingTo === "website" ? "Opening Studio..." : "Open Website Studio"}</span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
               </div>

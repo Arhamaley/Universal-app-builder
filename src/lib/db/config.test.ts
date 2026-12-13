@@ -15,6 +15,6 @@ describe("database and Gemini config detection", () => {
   it("detects Gemini API key and default model", () => {
     expect(isGeminiConfigured("")).toBe(false);
     expect(isGeminiConfigured("AIzaFakeTestKey")).toBe(true);
-    expect(getActiveGeminiModel()).toBe("gemma-4-26b-a4b-it");
+    expect(getActiveGeminiModel()).toBe("gemini-3.5-flash-lite");
   });
 });

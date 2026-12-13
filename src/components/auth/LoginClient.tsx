@@ -209,8 +209,10 @@ export function LoginClient() {
         )}
 
         {/* Primary Auth Card */}
-        <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-5 shadow-sm transition-all duration-300 hover:border-slate-300 dark:hover:border-zinc-700">
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-lg transition-all duration-300 hover:border-slate-300 dark:hover:border-zinc-700">
+          <div className="h-1 w-full bg-blue-600 dark:bg-blue-500" />
+          <div className="p-6 space-y-5">
+            <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
             <button
               type="button"
               onClick={() => {
@@ -326,6 +328,7 @@ export function LoginClient() {
           <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-zinc-400 pt-1">
             <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>Passwords hashed with scrypt; HTTP-only HMAC sessions.</span>
+          </div>
           </div>
         </div>
 

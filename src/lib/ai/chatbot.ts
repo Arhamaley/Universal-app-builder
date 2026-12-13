@@ -148,7 +148,7 @@ async function requestGoogleChat(
   messages: readonly ChatMessage[],
 ): Promise<ChatbotReply> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25_000);
+  const timeout = setTimeout(() => controller.abort(), 8_000);
   const isGemma = modelName.startsWith("gemma-");
 
   const recent = messages.slice(-10);

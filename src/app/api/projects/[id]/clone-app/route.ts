@@ -4,6 +4,8 @@ import { getActiveSession } from "@/lib/auth/request-context";
 import { cloneAppIntoProject } from "@/lib/projects/service";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 
+export const maxDuration = 60;
+
 const CloneAppBodySchema = z.object({
   appTarget: z.string().trim().min(2, "Enter an app name, preset, or URL.").max(2048),
   presetId: z.string().trim().max(80).optional(),

@@ -22,19 +22,18 @@ const GeminiResponseSchema = z.object({
 });
 
 export const GEMINI_FALLBACK_MODELS = [
-  "gemma-4-26b-a4b-it",
   "gemini-3.5-flash-lite",
-  "gemma-4-31b-it",
-  "gemini-3.5-flash",
+  "gemini-flash-lite-latest",
+  "gemini-3.1-flash-lite",
 ] as const;
 
 const RETRYABLE_STATUS_CODES = new Set([400, 404, 429, 500, 502, 503, 504]);
+const MODEL_COOLDOWN_UNTIL = new Map<string, number>();
+const TOTAL_GENERATION_BUDGET_MS = 22_000;
 
-function getModelTimeoutMs(modelName: string): number {
-  if (modelName === "gemma-4-26b-a4b-it" || modelName.includes("lite")) {
-    return 32_000;
-  }
-  return 45_000;
+function getModelTimeoutMs(modelName: string, remainingBudgetMs: number): number {
+  const baseMs = modelName.includes("lite") ? 12_000 : 14_000;
+  return Math.max(4_000, Math.min(baseMs, remainingBudgetMs));
 }
 
 function inferFileLanguage(path: string): ProjectFile["language"] {
@@ -82,6 +81,15 @@ export function parseGeneratedOutput(
         !/<\/body>/i.test(htmlFile.content)
       ) {
         throw new Error("Truncated HTML output missing closing </body> tag.");
+      }
+      const hasCss = files.some((f) => f.path.endsWith(".css"));
+      if (!hasCss && htmlFile && !/<style[\s>]/i.test(htmlFile.content)) {
+        files.push({
+          path: "styles.css",
+          language: "css",
+          content:
+            "*,*::before,*::after{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#09090b;color:#f4f4f5;line-height:1.6}a{color:#60a5fa}button,input,textarea{font:inherit}",
+        });
       }
       return { summary, files };
     }
@@ -621,9 +629,10 @@ async function requestGoogleModel(
   systemInstruction: string,
   prompt: string,
   currentFiles: readonly ProjectFile[],
+  remainingBudgetMs = TOTAL_GENERATION_BUDGET_MS,
 ): Promise<GenerationResult> {
   const controller = new AbortController();
-  const timeoutMs = getModelTimeoutMs(modelName);
+  const timeoutMs = getModelTimeoutMs(modelName, remainingBudgetMs);
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const isGemma = modelName.startsWith("gemma-");
 
@@ -645,12 +654,12 @@ async function requestGoogleModel(
   const requestBody = isGemma
     ? {
         contents: [{ role: "user", parts: [{ text: combinedPrompt }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 16384 },
+        generationConfig: { temperature: 0.3, maxOutputTokens: 6144 },
       }
     : {
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents: [{ role: "user", parts: [{ text: userPayload }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 16384 },
+        generationConfig: { temperature: 0.3, maxOutputTokens: 6144 },
       };
 
   try {
@@ -745,9 +754,9 @@ export async function generateProjectFiles(
   const systemInstruction =
     "You are an elite frontend product engineer inside Universal App Builder. " +
     "Build a complete, polished, responsive, 100% working interactive single-page website or web application matching the user's request. " +
-    "CRITICAL NAVIGATION & STYLING RULES:\n" +
+    "CRITICAL SPEED, NAVIGATION & STYLING RULES:\n" +
     "- Write ALL styling in self-contained semantic CSS inside styles.css (NEVER emit Tailwind utility classes or external CDNs like cdn.tailwindcss.com, fonts.googleapis.com, or font-awesome). Use crisp system fonts (`system-ui, -apple-system, sans-serif`) and lightweight inline `<svg>` icons.\n" +
-    "- Keep index.html clean and concise (<110 lines) so you ALWAYS complete all files (`index.html`, `styles.css`, `app.js`) before `===END===`.\n" +
+    "- Be fast and concise: keep index.html under 95 lines, styles.css under 100 lines, and app.js under 80 lines so ALL 3 files and `===END===` complete quickly.\n" +
     "- NEVER use dead route links like href=\"/about\", href=\"/menu\", href=\"contact.html\", or form action=\"/submit\".\n" +
     "- Every navigation item (Home, About, Menu, Services, Pricing, Contact, etc.) MUST use either <a href=\"#section-id\"> linked to a full <section id=\"section-id\"> OR JS view/tab switching (data-view) with complete realistic content inside EVERY view.\n" +
     "- Every button, filter, tab, search input, cart/booking widget, modal, and form MUST work completely in vanilla JS (app.js) with instant visual updates.\n" +
@@ -760,13 +769,26 @@ export async function generateProjectFiles(
     "Keep paths relative without '..' and keep total code concise, complete, and production-ready.";
 
   const primary = getActiveGeminiModel();
-  const candidates = [
+  const now = Date.now();
+  const rawCandidates = [
     primary,
     ...GEMINI_FALLBACK_MODELS.filter((model) => model !== primary),
   ];
+  const candidates =
+    process.env.NODE_ENV === "test"
+      ? rawCandidates
+      : rawCandidates.filter((m) => (MODEL_COOLDOWN_UNTIL.get(m) ?? 0) <= now);
+  const modelsToTry = candidates.length > 0 ? candidates : rawCandidates;
 
+  const startedAt = Date.now();
   let lastError: unknown;
-  for (const modelName of candidates) {
+  for (const modelName of modelsToTry) {
+    const elapsed = Date.now() - startedAt;
+    const remainingBudgetMs = TOTAL_GENERATION_BUDGET_MS - elapsed;
+    if (remainingBudgetMs < 3_500) {
+      break;
+    }
+
     try {
       return await requestGoogleModel(
         modelName,
@@ -774,6 +796,7 @@ export async function generateProjectFiles(
         systemInstruction,
         prompt,
         currentFiles,
+        remainingBudgetMs,
       );
     } catch (err) {
       lastError = err;
@@ -792,7 +815,9 @@ export async function generateProjectFiles(
       if (!retryable) {
         throw err;
       }
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      if (process.env.NODE_ENV !== "test") {
+        MODEL_COOLDOWN_UNTIL.set(modelName, Date.now() + 60_000);
+      }
     }
   }
 
