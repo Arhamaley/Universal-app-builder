@@ -25,7 +25,6 @@ interface WorkspaceOverviewResponse {
 export function DashboardClient() {
   const router = useRouter();
   const [overview, setOverview] = useState<WorkspaceOverviewResponse | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
   const [navigatingTo, setNavigatingTo] = useState<"app" | "website" | null>(null);
 
   useEffect(() => {
@@ -40,14 +39,9 @@ export function DashboardClient() {
         const data = (await res.json()) as WorkspaceOverviewResponse;
         if (active) {
           setOverview(data);
-          setCheckingAuth(false);
         }
       })
-      .catch(() => {
-        if (active) {
-          setCheckingAuth(false);
-        }
-      });
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -104,7 +98,7 @@ export function DashboardClient() {
             <button
               type="button"
               onClick={() => handleSelectTarget("app")}
-              disabled={checkingAuth || navigatingTo !== null}
+              disabled={navigatingTo !== null}
               aria-label="App - Clone or generate an interactive app"
               className="group relative overflow-hidden rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center shadow-md transition-all duration-300 ease-out hover:-translate-y-2 hover:border-blue-600 dark:hover:border-blue-500 hover:shadow-2xl active:scale-[0.98] cursor-pointer disabled:opacity-70"
             >
@@ -135,7 +129,7 @@ export function DashboardClient() {
             <button
               type="button"
               onClick={() => handleSelectTarget("website")}
-              disabled={checkingAuth || navigatingTo !== null}
+              disabled={navigatingTo !== null}
               aria-label="Website - Clone a live URL or generate a website"
               className="group relative overflow-hidden rounded-3xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center shadow-md transition-all duration-300 ease-out hover:-translate-y-2 hover:border-emerald-600 dark:hover:border-emerald-500 hover:shadow-2xl active:scale-[0.98] cursor-pointer disabled:opacity-70"
             >

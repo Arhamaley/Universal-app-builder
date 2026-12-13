@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -124,7 +124,6 @@ export function BuilderStudio() {
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [creditBalance, setCreditBalance] = useState<number>(100);
   const [draftFiles, setDraftFiles] = useState<ProjectFile[]>([]);
-  const deferredDraftFiles = useDeferredValue(draftFiles);
   const [selectedPath, setSelectedPath] = useState<string>("index.html");
 
   const [sidebarTab, setSidebarTab] = useState<"ai" | "clone" | "versions">("ai");
@@ -145,6 +144,7 @@ export function BuilderStudio() {
   const [previewNonce, setPreviewNonce] = useState<number>(0);
   const [elapsedSec, setElapsedSec] = useState<number>(0);
   const autoPromptRanRef = useRef<string | null>(null);
+  const loadedProjectIdRef = useRef<string | null>(null);
 
   const [notice, setNotice] = useState<{ type: "ok" | "error"; text: string } | null>(null);
   const [busyMode, setBusyMode] = useState<"ai" | "clone_url" | "clone_app" | null>(null);
@@ -152,6 +152,10 @@ export function BuilderStudio() {
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   useEffect(() => {
+    if (projectParam && loadedProjectIdRef.current === projectParam) {
+      return;
+    }
+
     let active = true;
 
     async function bootstrap() {
@@ -179,6 +183,7 @@ export function BuilderStudio() {
             creditBalance?: number;
           };
           if (active && data.project) {
+            loadedProjectIdRef.current = data.project.id;
             setProject(data.project);
             setCreditBalance(data.creditBalance ?? 100);
             const activeVer =
@@ -214,6 +219,7 @@ export function BuilderStudio() {
 
         if (typeParam === "app" || typeParam === "website") {
           if (active) {
+            loadedProjectIdRef.current = null;
             setTargetKind(typeParam);
             setProject(null);
             setDraftFiles([]);
@@ -223,6 +229,7 @@ export function BuilderStudio() {
 
         const first = listData.projects?.[0];
         if (active && first) {
+          loadedProjectIdRef.current = first.id;
           setProject(first);
           setCreditBalance(listData.creditBalance ?? 100);
           const activeVer =
@@ -250,6 +257,7 @@ export function BuilderStudio() {
   }, [busyMode]);
 
   const applyUpdatedProject = useCallback((updated: ProjectRecord, okMessage: string) => {
+    loadedProjectIdRef.current = updated.id;
     setProject(updated);
     setProjectsList((prev) =>
       prev.some((p) => p.id === updated.id)
@@ -380,8 +388,8 @@ export function BuilderStudio() {
   );
 
   const previewHtml = useMemo(
-    () => buildSandboxedPreviewHtml(deferredDraftFiles),
-    [deferredDraftFiles],
+    () => buildSandboxedPreviewHtml(draftFiles),
+    [draftFiles],
   );
   const secretFindings = useMemo(() => scanFilesForSecrets(draftFiles), [draftFiles]);
 
@@ -1280,7 +1288,7 @@ export function BuilderStudio() {
                     </div>
                   </div>
                   <iframe
-                    key={`${project?.id ?? "none"}-${project?.activeVersionNumber ?? 0}-${previewNonce}`}
+                    key={`${project?.id ?? "none"}-${project?.activeVersionNumber ?? 0}-${previewNonce}-${draftFiles.length}-${previewHtml.length}`}
                     title="Sandboxed app preview"
                     sandbox="allow-scripts"
                     srcDoc={previewHtml}

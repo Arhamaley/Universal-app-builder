@@ -100,7 +100,7 @@ describe("generateProjectFiles (local builder engine and Gemini fallback)", () =
       const result = await generateProjectFiles("Update hero", STARTER_TEMPLATES[0].files);
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(result.mode).toBe("gemini");
-      expect(result.modelName).toBe("gemini-flash-lite-latest");
+      expect(result.modelName).toBe("gemini-3.5-flash-lite");
       expect(result.files[0]?.content).toBe("<h1>Fallback Worked</h1>");
     } finally {
       globalThis.fetch = previousFetch;

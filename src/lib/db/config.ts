@@ -21,5 +21,5 @@ export function isGeminiConfigured(apiKey = process.env.GEMINI_API_KEY): boolean
 }
 
 export function getActiveGeminiModel(): string {
-  return process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+  return process.env.GEMINI_MODEL?.trim() || "gemini-flash-lite-latest";
 }
