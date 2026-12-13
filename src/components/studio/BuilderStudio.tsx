@@ -1187,7 +1187,7 @@ export function BuilderStudio() {
 
           {canvasTab === "preview" ? (
             <div className="relative flex-1 p-4 flex items-center justify-center overflow-hidden">
-              <AnimatedBackdrop />
+              <AnimatedBackdrop contained />
               {busyMode !== null && (
                 <div className="absolute inset-4 z-20 rounded-xl bg-white/95 dark:bg-zinc-950/95 border border-slate-200 dark:border-zinc-800 flex flex-col items-center justify-center gap-4 text-center p-6 animate-enter-up">
                   <div className="relative w-16 h-16 flex items-center justify-center">

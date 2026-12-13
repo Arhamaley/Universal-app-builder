@@ -86,6 +86,30 @@ html.dark * {
   }
 }
 
+@keyframes uabDriftDiag {
+  0%,
+  100% {
+    transform: translate3d(-18px, 14px, 0) rotate(-32deg);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(26px, -22px, 0) rotate(-32deg);
+    opacity: 0.7;
+  }
+}
+
+@keyframes uabPulseSoft {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(1.06);
+  }
+}
+
 .animate-enter-up {
   animation: uabEnterUp 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -114,6 +138,14 @@ html.dark * {
   animation: uabOrbitReverse 38s linear infinite;
 }
 
+.animate-drift-diag {
+  animation: uabDriftDiag 12s ease-in-out infinite;
+}
+
+.animate-pulse-soft {
+  animation: uabPulseSoft 5.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-enter-up,
   .animate-enter-up-delay,
@@ -121,7 +153,9 @@ html.dark * {
   .animate-float-slow,
   .animate-float-reverse,
   .animate-orbit-slow,
-  .animate-orbit-reverse {
+  .animate-orbit-reverse,
+  .animate-drift-diag,
+  .animate-pulse-soft {
     animation: none !important;
   }
 }
