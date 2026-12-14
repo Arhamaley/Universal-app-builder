@@ -16,6 +16,7 @@ import {
   History,
   Laptop,
   LayoutGrid,
+  Link2,
   Loader2,
   Lock,
   Plus,
@@ -28,7 +29,7 @@ import {
 } from "lucide-react";
 import { AnimatedBackdrop } from "@/components/theme/AnimatedBackdrop";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { APP_CLONE_PRESETS } from "@/lib/cloner/presets";
+import { APP_CLONE_PRESETS, findAppPreset } from "@/lib/cloner/presets";
 import { buildSandboxedPreviewHtml, scanFilesForSecrets } from "@/lib/preview/bundler";
 import { STARTER_TEMPLATES } from "@/lib/templates/catalog";
 import { cn } from "@/lib/utils";
@@ -137,6 +138,8 @@ export function BuilderStudio() {
 
   const [cloneAppTarget, setCloneAppTarget] = useState<string>(APP_CLONE_PRESETS[0].name);
   const [cloneAppTweaks, setCloneAppTweaks] = useState<string>("");
+  const [cloneAppUrl, setCloneAppUrl] = useState<string>("");
+  const [cloneAppUrlTweaks, setCloneAppUrlTweaks] = useState<string>("");
 
   const [newFileName, setNewFileName] = useState<string>("");
   const [showNewFileInput, setShowNewFileNameInput] = useState<boolean>(false);
@@ -147,7 +150,7 @@ export function BuilderStudio() {
   const loadedProjectIdRef = useRef<string | null>(null);
 
   const [notice, setNotice] = useState<{ type: "ok" | "error"; text: string } | null>(null);
-  const [busyMode, setBusyMode] = useState<"ai" | "clone_url" | "clone_app" | null>(null);
+  const [busyMode, setBusyMode] = useState<"ai" | "clone_url" | "clone_app" | "clone_app_url" | null>(null);
   const [lastDurationSec, setLastDurationSec] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
@@ -576,30 +579,28 @@ export function BuilderStudio() {
     }
   }
 
-  async function handleCloneApp(e: React.FormEvent) {
-    e.preventDefault();
-    if (cloneAppTarget.trim().length < 2) {
-      setNotice({ type: "error", text: "Enter an app name or URL." });
-      return;
-    }
-
+  async function runAppCloneRequest(
+    rawTarget: string,
+    rawTweaks: string,
+    mode: "clone_app" | "clone_app_url",
+  ) {
     const startedAt = Date.now();
-    setBusyMode("clone_app");
+    setBusyMode(mode);
     setElapsedSec(0);
     setNotice(null);
     setCanvasTab("preview");
 
     try {
-      const matched = APP_CLONE_PRESETS.find((p) => p.name === cloneAppTarget.trim());
+      const matched = findAppPreset(rawTarget);
       const response = project
         ? await fetch(`/api/projects/${project.id}/clone-app`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             signal: AbortSignal.timeout(45_000),
             body: JSON.stringify({
-              appTarget: cloneAppTarget.trim(),
+              appTarget: rawTarget,
               presetId: matched?.id,
-              customInstruction: cloneAppTweaks.trim() || undefined,
+              customInstruction: rawTweaks.trim() || undefined,
             }),
           })
         : await fetch("/api/projects/quick-clone", {
@@ -608,9 +609,9 @@ export function BuilderStudio() {
             signal: AbortSignal.timeout(45_000),
             body: JSON.stringify({
               kind: "app",
-              appTarget: cloneAppTarget.trim(),
+              appTarget: rawTarget,
               presetId: matched?.id,
-              customInstruction: cloneAppTweaks.trim() || undefined,
+              customInstruction: rawTweaks.trim() || undefined,
             }),
           });
       const data = await safeReadJson<{
@@ -625,7 +626,7 @@ export function BuilderStudio() {
         setLastDurationSec(((Date.now() - startedAt) / 1000).toFixed(1));
         applyUpdatedProject(
           data.project,
-          `Cloned app: ${data.sourceTitle ?? cloneAppTarget}`,
+          `Cloned app: ${data.sourceTitle ?? rawTarget}`,
         );
         if (!project) {
           router.replace(`/studio?project=${data.project.id}`);
@@ -638,12 +639,32 @@ export function BuilderStudio() {
     }
   }
 
+  async function handleCloneApp(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = cloneAppTarget.trim();
+    if (cleaned.length < 2) {
+      setNotice({ type: "error", text: "Enter an app name or choose a preset." });
+      return;
+    }
+    await runAppCloneRequest(cleaned, cloneAppTweaks, "clone_app");
+  }
+
+  async function handleCloneAppUrl(e: React.FormEvent) {
+    e.preventDefault();
+    const normalized = normalizeHttpUrl(cloneAppUrl);
+    if (!normalized) {
+      setNotice({ type: "error", text: "Paste an app URL first." });
+      return;
+    }
+    await runAppCloneRequest(normalized, cloneAppUrlTweaks, "clone_app_url");
+  }
+
   const starterPrompts = targetKind === "app" ? APP_STARTERS : WEBSITE_STARTERS;
   const activeBuildStep = elapsedSec < 2 ? 0 : elapsedSec < 5 ? 1 : 2;
   const busyLabel =
     busyMode === "clone_url"
       ? `Cloning website... (${elapsedSec}s)`
-      : busyMode === "clone_app"
+      : busyMode === "clone_app" || busyMode === "clone_app_url"
         ? `Cloning app... (${elapsedSec}s)`
         : `Generating ${targetKind}... (${elapsedSec}s)`;
 
@@ -960,101 +981,131 @@ export function BuilderStudio() {
             )}
 
             {sidebarTab === "clone" && (
-              <div
-                className={cn(
-                  "flex gap-5 animate-enter-up",
-                  targetKind === "app" ? "flex-col-reverse" : "flex-col",
-                )}
-              >
-                <form
-                  onSubmit={handleCloneWebsite}
-                  className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 p-3 space-y-2.5"
-                >
-                  <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    Clone Website URL
-                  </div>
-                  <input
-                    type="text"
-                    value={cloneUrl}
-                    onChange={(e) => setCloneUrl(e.target.value)}
-                    placeholder="https://example.com"
-                    className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-2 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
-                  />
-                  <input
-                    type="text"
-                    value={cloneUrlTweaks}
-                    onChange={(e) => setCloneUrlTweaks(e.target.value)}
-                    placeholder="Optional edits..."
-                    className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
-                  />
-                  <div className="flex items-center justify-between gap-2">
-                    <select
-                      aria-label="Clone mode"
-                      value={cloneUrlMode}
-                      onChange={(e) => setCloneUrlMode(e.target.value as "ai" | "blueprint")}
-                      className="rounded-md bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2 py-1 text-[11px] text-slate-700 dark:text-zinc-300"
-                    >
-                      <option value="ai">AI Full Replica</option>
-                      <option value="blueprint">Fast Structure</option>
-                    </select>
-                    <button
-                      type="submit"
-                      disabled={busyMode !== null}
-                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50 transition"
-                    >
-                      {busyMode === "clone_url" ? `Cloning (${elapsedSec}s)` : "Clone Site"}
-                    </button>
-                  </div>
-                </form>
-
-                <form
-                  onSubmit={handleCloneApp}
-                  className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 p-3 space-y-2.5"
-                >
-                  <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
-                    <AppWindow className="w-3.5 h-3.5 text-slate-900 dark:text-zinc-100" />
-                    Clone App
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {APP_CLONE_PRESETS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => setCloneAppTarget(preset.name)}
-                        className={cn(
-                          "text-[10px] px-2 py-0.5 rounded border cursor-pointer transition",
-                          cloneAppTarget === preset.name
-                            ? "border-slate-900 dark:border-zinc-100 bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950"
-                            : "border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-400",
-                        )}
-                      >
-                        {preset.name}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    type="text"
-                    value={cloneAppTarget}
-                    onChange={(e) => setCloneAppTarget(e.target.value)}
-                    placeholder="App name or URL (e.g. Trello)"
-                    className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-2 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
-                  />
-                  <input
-                    type="text"
-                    value={cloneAppTweaks}
-                    onChange={(e) => setCloneAppTweaks(e.target.value)}
-                    placeholder="Optional features..."
-                    className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
-                  />
-                  <button
-                    type="submit"
-                    disabled={busyMode !== null}
-                    className="w-full py-1.5 rounded-lg bg-slate-900 dark:bg-zinc-100 hover:bg-slate-800 dark:hover:bg-white text-xs font-semibold text-white dark:text-zinc-950 cursor-pointer disabled:opacity-50 transition"
+              <div className="animate-enter-up">
+                {targetKind === "website" ? (
+                  <form
+                    onSubmit={handleCloneWebsite}
+                    className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 p-3.5 space-y-3"
                   >
-                    {busyMode === "clone_app" ? `Cloning App (${elapsedSec}s)` : "Clone App"}
-                  </button>
-                </form>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
+                      <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      Clone Website URL
+                    </div>
+                    <input
+                      type="text"
+                      value={cloneUrl}
+                      onChange={(e) => setCloneUrl(e.target.value)}
+                      placeholder="https://example.com"
+                      className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-2 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+                    />
+                    <input
+                      type="text"
+                      value={cloneUrlTweaks}
+                      onChange={(e) => setCloneUrlTweaks(e.target.value)}
+                      placeholder="Optional edits..."
+                      className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <select
+                        aria-label="Clone mode"
+                        value={cloneUrlMode}
+                        onChange={(e) => setCloneUrlMode(e.target.value as "ai" | "blueprint")}
+                        className="rounded-md bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2 py-1 text-[11px] text-slate-700 dark:text-zinc-300"
+                      >
+                        <option value="ai">AI Full Replica</option>
+                        <option value="blueprint">Fast Structure</option>
+                      </select>
+                      <button
+                        type="submit"
+                        disabled={busyMode !== null}
+                        className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50 transition"
+                      >
+                        {busyMode === "clone_url" ? `Cloning (${elapsedSec}s)` : "Clone Site"}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="space-y-4">
+                    <form
+                      onSubmit={handleCloneApp}
+                      className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 p-3.5 space-y-3"
+                    >
+                      <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
+                        <AppWindow className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        Clone App by Preset or Name
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {APP_CLONE_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => setCloneAppTarget(preset.name)}
+                            className={cn(
+                              "text-[10px] px-2.5 py-1 rounded-md border cursor-pointer transition font-medium",
+                              cloneAppTarget.toLowerCase() === preset.name.toLowerCase()
+                                ? "border-blue-600 bg-blue-600 text-white shadow-xs"
+                                : "border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700",
+                            )}
+                          >
+                            {preset.name}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        value={cloneAppTarget}
+                        onChange={(e) => setCloneAppTarget(e.target.value)}
+                        placeholder="App name (e.g. Trello, Notion, Spotify)"
+                        className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-2 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+                      />
+                      <input
+                        type="text"
+                        value={cloneAppTweaks}
+                        onChange={(e) => setCloneAppTweaks(e.target.value)}
+                        placeholder="Optional features (e.g. dark mode, search filter)..."
+                        className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+                      />
+                      <button
+                        type="submit"
+                        disabled={busyMode !== null}
+                        className="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50 transition"
+                      >
+                        {busyMode === "clone_app" ? `Cloning App (${elapsedSec}s)...` : "Clone App"}
+                      </button>
+                    </form>
+
+                    <form
+                      onSubmit={handleCloneAppUrl}
+                      className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 p-3.5 space-y-3"
+                    >
+                      <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
+                        <Link2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                        Clone App from URL
+                      </div>
+                      <input
+                        type="text"
+                        value={cloneAppUrl}
+                        onChange={(e) => setCloneAppUrl(e.target.value)}
+                        placeholder="https://trello.com or https://app.example.com"
+                        className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-2 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+                      />
+                      <input
+                        type="text"
+                        value={cloneAppUrlTweaks}
+                        onChange={(e) => setCloneAppUrlTweaks(e.target.value)}
+                        placeholder="Optional edits (e.g. compact sidebar)..."
+                        className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+                      />
+                      <button
+                        type="submit"
+                        disabled={busyMode !== null}
+                        className="w-full py-2 rounded-lg bg-slate-900 dark:bg-zinc-100 hover:bg-slate-800 dark:hover:bg-white text-xs font-semibold text-white dark:text-zinc-950 cursor-pointer disabled:opacity-50 transition"
+                      >
+                        {busyMode === "clone_app_url" ? `Cloning App URL (${elapsedSec}s)...` : "Clone App URL"}
+                      </button>
+                    </form>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1248,7 +1299,9 @@ export function BuilderStudio() {
                       Live {targetKind === "app" ? "App" : "Website"} Preview Stage
                     </div>
                     <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
-                      Write a prompt on the left or switch to Clone to paste a live URL. Your interactive preview renders right here.
+                      {targetKind === "app"
+                        ? "Write an app prompt on the left or switch to Clone to replicate Spotify, Notion, Trello, or any app."
+                        : "Write a website prompt on the left or switch to Clone to paste a live URL."}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center justify-center gap-2">
@@ -1268,8 +1321,12 @@ export function BuilderStudio() {
                       onClick={() => setSidebarTab("clone")}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 px-3.5 py-2 text-xs font-medium cursor-pointer transition"
                     >
-                      <Globe className="w-3.5 h-3.5" />
-                      Open Cloner
+                      {targetKind === "app" ? (
+                        <AppWindow className="w-3.5 h-3.5" />
+                      ) : (
+                        <Globe className="w-3.5 h-3.5" />
+                      )}
+                      {targetKind === "app" ? "Open App Cloner" : "Open Website Cloner"}
                     </button>
                   </div>
                 </div>

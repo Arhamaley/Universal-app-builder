@@ -4,6 +4,7 @@ import {
   fetchPublicUrlBlueprint,
   findAppPreset,
 } from "@/lib/cloner/extract";
+import { validateExternalCloneUrl } from "@/lib/security/ssrf";
 import type { ProjectFile } from "@/lib/validation/project";
 
 export interface WebsiteCloneOptions {
@@ -57,30 +58,65 @@ export async function executeWebsiteClone(
 
 /**
  * Clones an interactive web application from a curated app preset, a public web-app URL,
- * or a plain-text app name/specification.
+ * or a plain-text app name/specification. Never crashes on anti-bot 403/SPA shells.
  */
 export async function executeAppClone(
   appTarget: string,
   options?: AppCloneOptions,
 ): Promise<ExecutedCloneResult> {
   const trimmed = appTarget.trim();
-  if (/^https?:\/\//i.test(trimmed)) {
-    const blueprint = await fetchPublicUrlBlueprint(trimmed);
-    const host = new URL(blueprint.sourceUrl).hostname;
-    const generated = await cloneWebsiteWithAi(
-      blueprint,
-      `Focus on recreating the interactive application UI, controls, and client-side workflows of this web app. ${options?.customInstruction ?? ""}`.trim(),
-    );
+  const looksLikeUrl =
+    /^https?:\/\//i.test(trimmed) ||
+    (/^[a-z0-9-]+(\.[a-z0-9-]+)+\/?.*$/i.test(trimmed) && !trimmed.includes(" "));
+
+  const preset = findAppPreset(options?.presetId ?? trimmed);
+
+  if (looksLikeUrl) {
+    const ssrfCheck = validateExternalCloneUrl(trimmed);
+    if (!ssrfCheck.valid || !ssrfCheck.normalizedUrl) {
+      throw new Error(ssrfCheck.reason ?? "Invalid app URL.");
+    }
+
+    const host = new URL(ssrfCheck.normalizedUrl).hostname;
+    try {
+      const blueprint = await fetchPublicUrlBlueprint(ssrfCheck.normalizedUrl);
+      const hasUsefulContent =
+        blueprint.headings.length > 0 || blueprint.sections.length > 0;
+      if (hasUsefulContent) {
+        const generated = await cloneWebsiteWithAi(
+          blueprint,
+          `Focus on recreating the interactive application UI, controls, and client-side workflows of this web app. ${options?.customInstruction ?? ""}`.trim(),
+        );
+        return {
+          files: generated.files,
+          summary: `Cloned web app: ${host}`,
+          sourceTitle: preset?.name ?? blueprint.title,
+          sourceUrl: blueprint.sourceUrl,
+          mode: generated.mode,
+        };
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      // Never swallow explicit SSRF / internal IP blocks
+      if (/Internal or private|Only http|Invalid/i.test(msg)) {
+        throw err;
+      }
+    }
+
+    // Many web apps block scraping (403/401) or serve an empty SPA shell; synthesize directly via AI/preset
+    const fallbackPrompt =
+      preset?.prompt ??
+      `Clone the complete user interface, navigation layout, visual styling, and working interactive client-side features of the web application "${trimmed}" (${host}).`;
+    const generated = await cloneAppWithAi(fallbackPrompt, options?.customInstruction);
     return {
       files: generated.files,
-      summary: `Cloned web app: ${host}`,
-      sourceTitle: blueprint.title,
-      sourceUrl: blueprint.sourceUrl,
+      summary: `Cloned app: ${(preset?.name ?? host).slice(0, 80)}`,
+      sourceTitle: preset?.name ?? host,
+      sourceUrl: ssrfCheck.normalizedUrl,
       mode: generated.mode,
     };
   }
 
-  const preset = findAppPreset(options?.presetId ?? trimmed);
   const appName = preset?.name ?? trimmed;
   const prompt =
     preset?.prompt ??

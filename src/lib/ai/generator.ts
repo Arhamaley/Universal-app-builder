@@ -486,20 +486,26 @@ function runLocalBuilderEngine(
   const wantsTestimonials = lower.includes("testimonial") || lower.includes("reviews");
   const wantsWaitlist = lower.includes("waitlist") || lower.includes("email signup");
 
-  const isBlankStarter = currentFiles.some((f) =>
-    f.content.includes("Use the AI prompt box to customize this app"),
-  );
+  const isBlankStarter =
+    currentFiles.length === 0 ||
+    currentFiles.some((f) =>
+      f.content.includes("Use the AI prompt box to customize this app"),
+    );
   const wantsTodo =
-    lower.includes("todo") || lower.includes("task") || lower.includes("checklist");
+    lower.includes("todo") ||
+    lower.includes("task") ||
+    lower.includes("checklist") ||
+    lower.includes("trello") ||
+    lower.includes("kanban");
   const wantsCalc = lower.includes("calculator") || lower.includes("calc");
   const wantsFullAppBuild =
     isBlankStarter ||
-    /\b(build|create|make|generate)\b/i.test(prompt) &&
+    (/\b(build|create|make|generate|clone)\b/i.test(prompt) &&
       !wantsFaq &&
       !wantsTestimonials &&
       !wantsWaitlist &&
       !accent &&
-      !wantsLightTheme;
+      !wantsLightTheme);
 
   const title = deriveTitleFromPrompt(prompt);
 

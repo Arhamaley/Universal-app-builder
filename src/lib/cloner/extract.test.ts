@@ -70,6 +70,8 @@ describe("URL layout cloner", () => {
 
     expect(APP_CLONE_PRESETS.length).toBeGreaterThanOrEqual(5);
     expect(findAppPreset("spotify")?.id).toBe("spotify");
+    expect(findAppPreset("https://open.spotify.com/playlist/123")?.id).toBe("spotify");
+    expect(findAppPreset("trello.com")?.id).toBe("trello");
   });
 
   it("blocks private/SSRF URLs before making any network request", async () => {

@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Layers,
-  Lock,
   LogIn,
   LogOut,
   ShieldCheck,
@@ -324,11 +323,6 @@ export function LoginClient() {
                   : "Sign In"}
             </button>
           </form>
-
-          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-zinc-400 pt-1">
-            <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>Passwords hashed with scrypt; HTTP-only HMAC sessions.</span>
-          </div>
           </div>
         </div>
 

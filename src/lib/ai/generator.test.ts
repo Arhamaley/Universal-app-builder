@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { STARTER_TEMPLATES } from "@/lib/templates/catalog";
 import {
+  cloneAppWithAi,
   extractJsonFromModelText,
   generateProjectFiles,
   parseGeneratedOutput,
@@ -146,6 +147,10 @@ describe("generateProjectFiles (local builder engine and Gemini fallback)", () =
       expect(result.summary).toContain("Cloud AI busy");
       const css = result.files.find((f) => f.path === "styles.css")?.content ?? "";
       expect(css).toContain("#3b82f6");
+
+      const appCloneResult = await cloneAppWithAi("Clone Trello Kanban board app");
+      expect(appCloneResult.files.length).toBeGreaterThanOrEqual(3);
+      expect(appCloneResult.files[0]?.content).toContain("<html");
     } finally {
       globalThis.fetch = previousFetch;
       if (previousKey === undefined) {

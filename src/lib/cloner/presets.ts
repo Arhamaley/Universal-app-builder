@@ -57,10 +57,30 @@ export const APP_CLONE_PRESETS: readonly AppClonePreset[] = [
   },
 ];
 
+const PRESET_KEYWORDS: readonly { presetId: string; keywords: readonly string[] }[] = [
+  { presetId: "spotify", keywords: ["spotify", "music player"] },
+  { presetId: "notion", keywords: ["notion", "workspace docs"] },
+  { presetId: "trello", keywords: ["trello", "kanban"] },
+  { presetId: "slack", keywords: ["slack", "team chat"] },
+  { presetId: "instagram", keywords: ["instagram", "insta"] },
+  { presetId: "tracker", keywords: ["stripe", "billing", "crm"] },
+];
+
 export function findAppPreset(idOrName: string): AppClonePreset | undefined {
   const normalized = idOrName.trim().toLowerCase();
-  return APP_CLONE_PRESETS.find(
+  if (!normalized) return undefined;
+
+  const exact = APP_CLONE_PRESETS.find(
     (preset) =>
       preset.id === normalized || preset.name.toLowerCase() === normalized,
   );
+  if (exact) return exact;
+
+  const matchedKeyword = PRESET_KEYWORDS.find((entry) =>
+    entry.keywords.some((kw) => normalized.includes(kw)),
+  );
+  if (matchedKeyword) {
+    return APP_CLONE_PRESETS.find((preset) => preset.id === matchedKeyword.presetId);
+  }
+  return undefined;
 }
