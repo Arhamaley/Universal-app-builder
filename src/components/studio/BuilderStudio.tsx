@@ -123,7 +123,7 @@ export function BuilderStudio() {
   );
   const [projectsList, setProjectsList] = useState<ProjectRecord[]>([]);
   const [project, setProject] = useState<ProjectRecord | null>(null);
-  const [creditBalance, setCreditBalance] = useState<number>(100);
+  const [creditBalance, setCreditBalance] = useState<number | null>(null);
   const [draftFiles, setDraftFiles] = useState<ProjectFile[]>([]);
   const [selectedPath, setSelectedPath] = useState<string>("index.html");
 
@@ -669,7 +669,7 @@ export function BuilderStudio() {
         : `Generating ${targetKind}... (${elapsedSec}s)`;
 
   return (
-    <div className="flex flex-col h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
+    <div className="flex flex-col min-h-screen lg:h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
       {/* Crisp Solid Studio Top Bar */}
       <header className="h-14 border-b border-slate-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md px-4 flex items-center justify-between gap-3 shrink-0 z-20">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -728,7 +728,7 @@ export function BuilderStudio() {
             className="hidden sm:inline-flex items-center gap-1 text-xs text-amber-800 dark:text-amber-300 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 font-medium"
           >
             <Coins className="w-3 h-3" />
-            {creditBalance}
+            {creditBalance ?? "..."}
           </Link>
 
           {project && (
@@ -1156,7 +1156,7 @@ export function BuilderStudio() {
         </aside>
 
         {/* Right Canvas: Preview | Code */}
-        <section className="lg:col-span-8 xl:col-span-9 flex flex-col min-h-0 bg-slate-100 dark:bg-zinc-900">
+        <section className="lg:col-span-8 xl:col-span-9 flex flex-col min-h-[540px] lg:min-h-0 bg-slate-100 dark:bg-zinc-900">
           <div className="h-11 border-b border-slate-200 dark:border-zinc-800 px-4 flex items-center justify-between bg-white dark:bg-zinc-950">
             <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
               <button
@@ -1356,7 +1356,7 @@ export function BuilderStudio() {
                   <iframe
                     key={`${project?.id ?? "none"}-${project?.activeVersionNumber ?? 0}-${previewNonce}-${draftFiles.length}-${previewHtml.length}`}
                     title="Sandboxed app preview"
-                    sandbox="allow-scripts"
+                    sandbox="allow-scripts allow-forms"
                     srcDoc={previewHtml}
                     className="flex-1 w-full bg-white"
                   />

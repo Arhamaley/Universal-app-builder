@@ -78,6 +78,17 @@ export async function executeAppClone(
     }
 
     const host = new URL(ssrfCheck.normalizedUrl).hostname;
+    if (preset) {
+      const generated = await cloneAppWithAi(preset.prompt, options?.customInstruction);
+      return {
+        files: generated.files,
+        summary: `Cloned app: ${preset.name.slice(0, 80)}`,
+        sourceTitle: preset.name,
+        sourceUrl: ssrfCheck.normalizedUrl,
+        mode: generated.mode,
+      };
+    }
+
     try {
       const blueprint = await fetchPublicUrlBlueprint(ssrfCheck.normalizedUrl);
       const hasUsefulContent =
@@ -90,7 +101,7 @@ export async function executeAppClone(
         return {
           files: generated.files,
           summary: `Cloned web app: ${host}`,
-          sourceTitle: preset?.name ?? blueprint.title,
+          sourceTitle: blueprint.title,
           sourceUrl: blueprint.sourceUrl,
           mode: generated.mode,
         };
@@ -103,15 +114,13 @@ export async function executeAppClone(
       }
     }
 
-    // Many web apps block scraping (403/401) or serve an empty SPA shell; synthesize directly via AI/preset
-    const fallbackPrompt =
-      preset?.prompt ??
-      `Clone the complete user interface, navigation layout, visual styling, and working interactive client-side features of the web application "${trimmed}" (${host}).`;
+    // Many web apps block scraping (403/401) or serve an empty SPA shell; synthesize directly via AI
+    const fallbackPrompt = `Clone the complete user interface, navigation layout, visual styling, and working interactive client-side features of the web application "${trimmed}" (${host}).`;
     const generated = await cloneAppWithAi(fallbackPrompt, options?.customInstruction);
     return {
       files: generated.files,
-      summary: `Cloned app: ${(preset?.name ?? host).slice(0, 80)}`,
-      sourceTitle: preset?.name ?? host,
+      summary: `Cloned app: ${host.slice(0, 80)}`,
+      sourceTitle: host,
       sourceUrl: ssrfCheck.normalizedUrl,
       mode: generated.mode,
     };

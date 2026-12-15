@@ -289,7 +289,8 @@ export function buildSandboxedPreviewHtml(files: readonly ProjectFile[]): string
     .replace(/<script[^>]+src=["'][^"']+["'][^>]*>\s*<\/script>/gi, "")
     .replace(/<[^>]*$/, "");
 
-  const safeStyleTag = cssContent ? `<style>\n${cssContent}\n</style>` : "";
+  const helperResetTag = `<style>.hidden,[hidden]{display:none!important;}</style>`;
+  const safeStyleTag = cssContent ? `${helperResetTag}\n<style>\n${cssContent}\n</style>` : helperResetTag;
   const safeScriptTag = jsContent
     ? `<script>\ntry {\n${jsContent.replace(/<\/script/gi, "<\\/script")}\n} catch (err) { console.error("Preview runtime error:", err); }\n</script>`
     : "";

@@ -184,7 +184,12 @@ export function extractBlueprintFromHtml(
   const linkRegex = /<a[^>]*>([\s\S]*?)<\/a>/gi;
   while ((match = linkRegex.exec(html)) !== null && links.length < 5) {
     const clean = stripTags(match[1] ?? "");
-    if (clean.length >= 2 && clean.length <= 24 && !links.includes(clean)) {
+    if (
+      clean.length >= 2 &&
+      clean.length <= 24 &&
+      !/^(skip|jump)\s+to\b/i.test(clean) &&
+      !links.includes(clean)
+    ) {
       links.push(clean);
     }
   }

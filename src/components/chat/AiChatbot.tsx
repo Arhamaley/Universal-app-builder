@@ -253,19 +253,24 @@ export function AiChatbot() {
                 </div>
 
                 {msg.suggestedPrompt && (
-                  <button
-                    type="button"
-                    disabled={applyingId === msg.id}
-                    onClick={() => handleApplyPrompt(msg.id, msg.suggestedPrompt!)}
-                    className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 cursor-pointer transition"
-                  >
-                    <Sparkles className="w-3 h-3" />
-                    {applyingId === msg.id
-                      ? "Opening Studio..."
-                      : pathname?.startsWith("/studio")
-                        ? "Apply in Studio"
-                        : "Build This in Studio"}
-                  </button>
+                  <div className="w-full rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/30 p-2.5 space-y-2">
+                    <div className="text-[11px] font-mono text-slate-700 dark:text-zinc-200 leading-relaxed select-all">
+                      {msg.suggestedPrompt}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={applyingId === msg.id}
+                      onClick={() => handleApplyPrompt(msg.id, msg.suggestedPrompt!)}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white cursor-pointer transition"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      {applyingId === msg.id
+                        ? "Opening Studio..."
+                        : pathname?.startsWith("/studio")
+                          ? "Apply in Studio"
+                          : "Build This in Studio"}
+                    </button>
+                  </div>
                 )}
               </div>
             ))}

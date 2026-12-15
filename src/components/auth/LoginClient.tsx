@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,7 +33,6 @@ interface SessionInfo {
 }
 
 export function LoginClient() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/";
 
@@ -96,8 +95,7 @@ export function LoginClient() {
         setError(data.error ?? "Authentication failed.");
         return;
       }
-      router.push(nextPath);
-      router.refresh();
+      window.location.assign(nextPath);
     } catch {
       setError("Network error during authentication.");
     } finally {
@@ -123,8 +121,7 @@ export function LoginClient() {
         setError(data.error ?? "Demo login failed.");
         return;
       }
-      router.push(nextPath);
-      router.refresh();
+      window.location.assign(nextPath);
     } catch {
       setError("Network error during demo login.");
     } finally {
