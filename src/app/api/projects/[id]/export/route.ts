@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getActiveSession } from "@/lib/auth/request-context";
+import { requireProWorkspaceResponse } from "@/lib/billing/gate";
 import { buildProjectZip } from "@/lib/export/zip";
 import { scanFilesForSecrets } from "@/lib/preview/bundler";
 import { getProjectById } from "@/lib/projects/service";
@@ -15,6 +16,13 @@ export async function GET(
 
   const { id } = await context.params;
   try {
+    const proGate = await requireProWorkspaceResponse(
+      session.workspaceId,
+      session.role,
+      "ZIP source code export",
+    );
+    if (proGate) return proGate;
+
     const { project } = await getProjectById(id, session.workspaceId, session.role);
     const activeVersion =
       project.versions.find((v) => v.versionNumber === project.activeVersionNumber) ??

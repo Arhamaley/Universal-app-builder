@@ -112,6 +112,16 @@ describe("project persistence and credit ledger service", () => {
 
     const overview = await getWorkspaceOverview(DEFAULT_WORKSPACE_ID, "owner", dbPath);
     expect(overview.auditLogs.some((log) => log.action === "billing.plan_upgraded")).toBe(true);
+
+    const semiannual = await applyBillingAction(
+      "upgrade_pro_semiannual",
+      DEFAULT_WORKSPACE_ID,
+      "owner",
+      "user_owner",
+      dbPath,
+    );
+    expect(semiannual.workspace.planTier).toBe("pro_6m");
+    expect(semiannual.creditBalance).toBe(3600);
   });
 
   it("controls public preview visibility and enforces delete permissions", async () => {

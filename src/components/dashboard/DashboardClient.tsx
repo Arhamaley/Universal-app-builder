@@ -14,6 +14,11 @@ interface ProjectSummary {
 }
 
 interface WorkspaceOverviewResponse {
+  workspace: {
+    id: string;
+    name: string;
+    planTier: string;
+  };
   creditBalance: number;
   projects: ProjectSummary[];
   session: {
@@ -71,6 +76,7 @@ export function DashboardClient() {
         <TopNav
           activePath="/"
           creditBalance={overview?.creditBalance}
+          planTier={overview?.workspace?.planTier}
           userName={overview?.session.name}
           signedOut={signedOut}
           onSignOut={handleSignOut}

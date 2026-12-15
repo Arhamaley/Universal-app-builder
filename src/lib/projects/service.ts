@@ -737,7 +737,11 @@ export async function runProjectAiPrompt(
 }
 
 export async function applyBillingAction(
-  action: "topup_100" | "upgrade_pro",
+  action:
+    | "topup_100"
+    | "upgrade_pro"
+    | "upgrade_pro_monthly"
+    | "upgrade_pro_semiannual",
   workspaceId = DEFAULT_WORKSPACE_ID,
   role: WorkspaceRole = "owner",
   actorId = "user_demo",
@@ -757,7 +761,7 @@ export async function applyBillingAction(
   }
 
   const now = new Date().toISOString();
-  if (action === "upgrade_pro") {
+  if (action === "upgrade_pro" || action === "upgrade_pro_monthly") {
     workspace.planTier = "pro";
     state.creditLedger.push({
       id: crypto.randomUUID(),
@@ -773,7 +777,25 @@ export async function applyBillingAction(
       action: "billing.plan_upgraded",
       resourceType: "workspace",
       resourceId: workspaceId,
-      summary: "Upgraded plan to Pro and granted 500 credits",
+      summary: "Activated Pro Monthly ($10/mo) and granted 500 credits",
+    });
+  } else if (action === "upgrade_pro_semiannual") {
+    workspace.planTier = "pro_6m";
+    state.creditLedger.push({
+      id: crypto.randomUUID(),
+      workspaceId,
+      delta: 3000,
+      reason: "monthly_grant",
+      referenceId: `local_sub6m_${crypto.randomUUID().slice(0, 6)}`,
+      createdAt: now,
+    });
+    appendAuditLog(state, {
+      workspaceId,
+      actorId,
+      action: "billing.plan_upgraded",
+      resourceType: "workspace",
+      resourceId: workspaceId,
+      summary: "Activated Pro 6-Month Pass ($50 / 6 mo) and granted 3,000 credits",
     });
   } else {
     state.creditLedger.push({

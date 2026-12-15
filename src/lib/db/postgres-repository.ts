@@ -729,7 +729,11 @@ export async function pgRunProjectAiPrompt(
 }
 
 export async function pgApplyBillingAction(
-  action: "topup_100" | "upgrade_pro",
+  action:
+    | "topup_100"
+    | "upgrade_pro"
+    | "upgrade_pro_monthly"
+    | "upgrade_pro_semiannual",
   workspaceIdOrSlug: string,
   role: WorkspaceRole,
   actorId: string,
@@ -740,7 +744,7 @@ export async function pgApplyBillingAction(
   const actor = await resolveActor(actorId);
 
   const updatedWs = await prisma.$transaction(async (tx) => {
-    if (action === "upgrade_pro") {
+    if (action === "upgrade_pro" || action === "upgrade_pro_monthly") {
       const nextWs = await tx.workspace.update({
         where: { id: ws.id },
         data: { planTier: "pro" },
@@ -760,7 +764,33 @@ export async function pgApplyBillingAction(
           action: "billing.plan_upgraded",
           resourceType: "workspace",
           resourceId: ws.id,
-          summary: "Upgraded plan to Pro and granted 500 credits",
+          summary: "Activated Pro Monthly ($10/mo) and granted 500 credits",
+        },
+      });
+      return nextWs;
+    }
+
+    if (action === "upgrade_pro_semiannual") {
+      const nextWs = await tx.workspace.update({
+        where: { id: ws.id },
+        data: { planTier: "pro_6m" },
+      });
+      await tx.creditLedger.create({
+        data: {
+          workspaceId: ws.id,
+          userId: actor.id,
+          delta: 3000,
+          reason: "monthly_grant",
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          workspaceId: ws.id,
+          actorId: actor.id,
+          action: "billing.plan_upgraded",
+          resourceType: "workspace",
+          resourceId: ws.id,
+          summary: "Activated Pro 6-Month Pass ($50 / 6 mo) and granted 3,000 credits",
         },
       });
       return nextWs;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getActiveSession } from "@/lib/auth/request-context";
+import { requireProWorkspaceResponse } from "@/lib/billing/gate";
 import { cloneUrlIntoProject } from "@/lib/projects/service";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 
@@ -46,6 +47,15 @@ export async function POST(
   }
 
   try {
+    if ((parsed.data.mode ?? "ai") !== "blueprint") {
+      const proGate = await requireProWorkspaceResponse(
+        session.workspaceId,
+        session.role,
+        "AI Full Replica website cloning",
+      );
+      if (proGate) return proGate;
+    }
+
     const result = await cloneUrlIntoProject(
       id,
       parsed.data.url,

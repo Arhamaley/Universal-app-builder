@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Coins, Layers, LogOut } from "lucide-react";
+import { Coins, Crown, Layers, LogOut } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { isProPlanTier } from "@/lib/billing/plans";
 import { cn } from "@/lib/utils";
 
 interface TopNavProps {
   activePath: "/" | "/billing" | "/security";
   creditBalance?: number;
+  planTier?: string;
   userName?: string;
   signedOut?: boolean;
   onSignOut?: () => void;
@@ -22,10 +24,12 @@ const NAV_ITEMS: readonly { href: "/" | "/billing" | "/security"; label: string 
 export function TopNav({
   activePath,
   creditBalance,
+  planTier,
   userName,
   signedOut,
   onSignOut,
 }: TopNavProps) {
+  const isPro = isProPlanTier(planTier);
   return (
     <header className="sticky top-0 z-20 h-14 border-b border-slate-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-4">
       <Link href="/" className="flex items-center gap-2.5 min-w-0 group">
@@ -54,6 +58,21 @@ export function TopNav({
             </Link>
           ))}
         </div>
+
+        {!signedOut && planTier && (
+          <Link
+            href="/billing"
+            className={cn(
+              "hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition",
+              isPro
+                ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300"
+                : "bg-slate-100 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400",
+            )}
+          >
+            <Crown className="w-3 h-3" />
+            {isPro ? (planTier === "pro_6m" ? "PRO 6M" : "PRO") : "Go Pro · $10"}
+          </Link>
+        )}
 
         {!signedOut && typeof creditBalance === "number" && (
           <Link

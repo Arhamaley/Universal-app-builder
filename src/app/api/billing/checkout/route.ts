@@ -5,7 +5,12 @@ import { applyBillingAction } from "@/lib/projects/service";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 
 const BillingCheckoutSchema = z.object({
-  action: z.enum(["topup_100", "upgrade_pro"]),
+  action: z.enum([
+    "topup_100",
+    "upgrade_pro",
+    "upgrade_pro_monthly",
+    "upgrade_pro_semiannual",
+  ]),
 });
 
 export async function POST(request: Request) {

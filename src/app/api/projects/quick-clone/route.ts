@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getActiveSession } from "@/lib/auth/request-context";
+import {
+  looksLikeExternalAppUrl,
+  requireProWorkspaceResponse,
+} from "@/lib/billing/gate";
 import { executeAppClone, executeWebsiteClone } from "@/lib/cloner/clone-runner";
 import { createProject, saveProjectSnapshot } from "@/lib/projects/service";
 import { checkRateLimit } from "@/lib/security/rate-limit";
@@ -63,6 +67,30 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (
+      parsed.data.kind === "website" &&
+      (parsed.data.mode ?? "ai") !== "blueprint"
+    ) {
+      const proGate = await requireProWorkspaceResponse(
+        session.workspaceId,
+        session.role,
+        "AI Full Replica website cloning",
+      );
+      if (proGate) return proGate;
+    }
+
+    if (
+      parsed.data.kind === "app" &&
+      looksLikeExternalAppUrl(parsed.data.appTarget)
+    ) {
+      const proGate = await requireProWorkspaceResponse(
+        session.workspaceId,
+        session.role,
+        "External App URL cloning",
+      );
+      if (proGate) return proGate;
+    }
+
     const cloned =
       parsed.data.kind === "website"
         ? await executeWebsiteClone(parsed.data.url, {

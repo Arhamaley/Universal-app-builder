@@ -1,8 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Coins, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Check, Coins, Crown, Loader2, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { TopNav } from "@/components/layout/TopNav";
+import { AnimatedBackdrop } from "@/components/theme/AnimatedBackdrop";
+import {
+  formatPlanLabel,
+  isProPlanTier,
+  PLAN_CATALOG,
+  type BillingCheckoutAction,
+} from "@/lib/billing/plans";
 import { cn } from "@/lib/utils";
 
 interface LedgerItem {
@@ -24,25 +32,37 @@ interface OverviewData {
   creditBalance: number;
   creditLedger: LedgerItem[];
   auditLogs: AuditItem[];
-  session: { role: string };
+  session: { role: string; name: string };
 }
 
 export function BillingClient() {
+  const router = useRouter();
   const [data, setData] = useState<OverviewData | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<BillingCheckoutAction | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "error"; text: string } | null>(null);
 
   const refreshOverview = useCallback(async () => {
     const res = await fetch("/api/projects");
+    if (res.status === 401) {
+      router.replace("/login");
+      return;
+    }
     if (res.ok) {
       setData((await res.json()) as OverviewData);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     let active = true;
     fetch("/api/projects")
-      .then((res) => (res.ok ? (res.json() as Promise<OverviewData>) : null))
+      .then(async (res) => {
+        if (!active) return null;
+        if (res.status === 401) {
+          router.replace("/login");
+          return null;
+        }
+        return res.ok ? ((await res.json()) as OverviewData) : null;
+      })
       .then((json) => {
         if (active && json) setData(json);
       })
@@ -50,9 +70,9 @@ export function BillingClient() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [router]);
 
-  async function handleAction(action: "topup_100" | "upgrade_pro") {
+  async function handleAction(action: BillingCheckoutAction) {
     setBusy(action);
     setFeedback(null);
     try {
@@ -63,61 +83,99 @@ export function BillingClient() {
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setFeedback({ type: "error", text: json.error ?? "Action denied." });
+        setFeedback({ type: "error", text: json.error ?? "Billing action denied." });
         return;
       }
       await refreshOverview();
-      setFeedback({
-        type: "ok",
-        text: action === "upgrade_pro" ? "Upgraded to Pro (+500 credits)." : "Added +100 credits.",
-      });
+      if (action === "upgrade_pro_semiannual") {
+        setFeedback({
+          type: "ok",
+          text: "Pro 6-Month Pass ($50 / 6 months) activated! Unlocked all Pro features and added +3,000 credits.",
+        });
+      } else if (action === "upgrade_pro_monthly" || action === "upgrade_pro") {
+        setFeedback({
+          type: "ok",
+          text: "Pro Monthly ($10/month) activated! Unlocked all Pro features and added +500 credits.",
+        });
+      } else {
+        setFeedback({ type: "ok", text: "Added +100 credits to your workspace." });
+      }
     } finally {
       setBusy(null);
     }
   }
 
+  async function handleSignOut() {
+    await fetch("/api/auth/session", { method: "DELETE" });
+    router.replace("/login");
+  }
+
+  const planTier = data?.workspace.planTier ?? "free";
+  const isPro = isProPlanTier(planTier);
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
-      <TopNav activePath="/billing" creditBalance={data?.creditBalance} />
+    <div className="relative min-h-screen overflow-hidden bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
+      <AnimatedBackdrop />
 
-      <main className="max-w-4xl mx-auto p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-slate-900 dark:text-zinc-100">
-            Credits &amp; Plan
-          </h1>
-          <span className="text-xs text-slate-500 dark:text-zinc-400">
-            Plan: {data?.workspace.planTier ?? "free"}
-          </span>
-        </div>
+      <div className="relative z-20">
+        <TopNav
+          activePath="/billing"
+          creditBalance={data?.creditBalance}
+          planTier={data?.workspace.planTier}
+          userName={data?.session.name}
+          onSignOut={handleSignOut}
+        />
+      </div>
 
-        <section className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-          <div>
-            <div className="text-xs text-slate-500 dark:text-zinc-400">
-              Available Build &amp; Clone Credits
+      <main className="relative z-10 max-w-5xl mx-auto px-6 py-8 space-y-8 animate-enter-up">
+        {/* Top Status & Credit Banner */}
+        <section className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-sm">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 text-xs font-medium">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border font-semibold",
+                  isPro
+                    ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300"
+                    : "bg-slate-100 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300",
+                )}
+              >
+                <Crown className="w-3 h-3" />
+                {formatPlanLabel(planTier)}
+              </span>
+              {isPro && (
+                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  All Pro features unlocked
+                </span>
+              )}
             </div>
-            <div className="text-2xl font-semibold text-slate-900 dark:text-zinc-100 flex items-center gap-2 mt-1">
-              <Coins className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-              {data ? `${data.creditBalance} credits` : "..."}
-            </div>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
+              Plans, Pro Features &amp; Credits
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              Upgrade for AI Full Replica website cloning, external App URL cloning, ZIP code exports, and bulk Pro credits.
+            </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 px-4 py-2.5">
+              <div className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-zinc-500 font-semibold">
+                Credit Balance
+              </div>
+              <div className="text-lg font-semibold flex items-center gap-1.5 text-slate-900 dark:text-zinc-100 mt-0.5">
+                <Coins className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                {data ? `${data.creditBalance}` : "..."}
+              </div>
+            </div>
+
             <button
               type="button"
               disabled={busy !== null}
               onClick={() => handleAction("topup_100")}
-              className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:bg-slate-50 dark:hover:bg-zinc-800 text-xs font-medium text-slate-700 dark:text-zinc-200 cursor-pointer"
+              className="px-4 py-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-800 dark:text-zinc-200 cursor-pointer transition disabled:opacity-50"
             >
-              +100 Credits
-            </button>
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => handleAction("upgrade_pro")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Upgrade Pro (+500)
+              {busy === "topup_100" ? "Adding..." : "+100 Credit Top-Up"}
             </button>
           </div>
         </section>
@@ -125,7 +183,7 @@ export function BillingClient() {
         {feedback && (
           <p
             className={cn(
-              "text-xs rounded-lg px-3 py-2 border",
+              "text-xs rounded-xl px-4 py-3 border font-medium",
               feedback.type === "ok"
                 ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300"
                 : "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300",
@@ -135,8 +193,118 @@ export function BillingClient() {
           </p>
         )}
 
+        {/* Pricing Plans Grid */}
+        <section aria-label="Subscription plans" className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {PLAN_CATALOG.map((plan) => {
+            const isCurrent = planTier === plan.id;
+            const isSemiannual = plan.id === "pro_6m";
+            const isMonthly = plan.id === "pro";
+
+            return (
+              <div
+                key={plan.id}
+                className={cn(
+                  "relative overflow-hidden rounded-2xl border bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-6 flex flex-col justify-between gap-6 shadow-sm transition-all duration-200",
+                  isSemiannual
+                    ? "border-blue-600 dark:border-blue-500 ring-2 ring-blue-600/15 shadow-lg"
+                    : isMonthly
+                      ? "border-slate-300 dark:border-zinc-700"
+                      : "border-slate-200 dark:border-zinc-800",
+                )}
+              >
+                {isSemiannual && (
+                  <div className="absolute top-0 inset-x-0 h-1 bg-blue-600 dark:bg-blue-500" />
+                )}
+
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                      {plan.name}
+                    </span>
+                    {plan.badge ? (
+                      <span className="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-600 text-white">
+                        {plan.badge}
+                      </span>
+                    ) : isCurrent ? (
+                      <span className="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+                        Active
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-3xl font-bold tracking-tight text-slate-900 dark:text-zinc-100">
+                      {plan.priceLabel}
+                    </span>
+                    <span className="text-xs text-slate-500 dark:text-zinc-400">
+                      / {plan.cadenceLabel}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+                    {plan.summary}
+                  </p>
+
+                  <ul className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                    {plan.features.map((feat) => (
+                      <li
+                        key={feat}
+                        className="flex items-start gap-2 text-xs text-slate-700 dark:text-zinc-300"
+                      >
+                        <Check
+                          className={cn(
+                            "w-3.5 h-3.5 mt-0.5 shrink-0",
+                            plan.id === "free"
+                              ? "text-slate-400 dark:text-zinc-500"
+                              : "text-blue-600 dark:text-blue-400",
+                          )}
+                        />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {plan.action ? (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => handleAction(plan.action!)}
+                    className={cn(
+                      "w-full py-2.5 px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50",
+                      isSemiannual
+                        ? "bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
+                        : "bg-slate-900 dark:bg-zinc-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-zinc-950",
+                    )}
+                  >
+                    {busy === plan.action ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : isSemiannual ? (
+                      <Zap className="w-3.5 h-3.5" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    {busy === plan.action
+                      ? "Activating..."
+                      : isCurrent
+                        ? `Renew ${plan.name} (${plan.priceLabel})`
+                        : isSemiannual
+                          ? "Get 6-Month Pro · $50"
+                          : "Upgrade Monthly · $10"}
+                  </button>
+                ) : (
+                  <div className="w-full py-2.5 px-4 rounded-xl text-xs font-medium text-center border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400">
+                    {isCurrent ? "Current Starter Plan" : "Included Free Tier"}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </section>
+
+        {/* Ledger & Audit History */}
         <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-2.5">
+          <div className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-5 space-y-3">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
               Credit History
             </h2>
@@ -161,7 +329,7 @@ export function BillingClient() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-2.5">
+          <div className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-5 space-y-3">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
               Activity Log
             </h2>
