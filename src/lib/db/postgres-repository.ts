@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { generateProjectFiles } from "@/lib/ai/generator";
+import { formatPaymentSummary, type PaymentReceiptInput } from "@/lib/billing/payment";
 import { dummyVerifyPassword, hashPassword, verifyPassword } from "@/lib/auth/password";
 import {
   executeAppClone,
@@ -737,11 +738,13 @@ export async function pgApplyBillingAction(
   workspaceIdOrSlug: string,
   role: WorkspaceRole,
   actorId: string,
+  payment?: PaymentReceiptInput,
 ): Promise<{ workspace: WorkspaceSummary; creditBalance: number }> {
   assertWorkspacePermission(role, "workspace:manage_billing");
   const prisma = getPrismaClient();
   const ws = await resolveWorkspace(workspaceIdOrSlug);
   const actor = await resolveActor(actorId);
+  const paymentNote = payment ? ` via ${formatPaymentSummary(payment)}` : "";
 
   const updatedWs = await prisma.$transaction(async (tx) => {
     if (action === "upgrade_pro" || action === "upgrade_pro_monthly") {
@@ -764,7 +767,7 @@ export async function pgApplyBillingAction(
           action: "billing.plan_upgraded",
           resourceType: "workspace",
           resourceId: ws.id,
-          summary: "Activated Pro Monthly ($10/mo) and granted 500 credits",
+          summary: `Paid $10.00${paymentNote} — Activated Pro Monthly ($10/mo) and granted 500 credits`,
         },
       });
       return nextWs;
@@ -790,7 +793,7 @@ export async function pgApplyBillingAction(
           action: "billing.plan_upgraded",
           resourceType: "workspace",
           resourceId: ws.id,
-          summary: "Activated Pro 6-Month Pass ($50 / 6 mo) and granted 3,000 credits",
+          summary: `Paid $50.00${paymentNote} — Activated Pro 6-Month Pass ($50 / 6 mo) and granted 3,000 credits`,
         },
       });
       return nextWs;
@@ -811,7 +814,7 @@ export async function pgApplyBillingAction(
         action: "billing.credits_topped_up",
         resourceType: "workspace",
         resourceId: ws.id,
-        summary: "Purchased +100 AI credit top-up pack",
+        summary: `Paid $5.00${paymentNote} — Purchased +100 AI credit top-up pack`,
       },
     });
     return ws;

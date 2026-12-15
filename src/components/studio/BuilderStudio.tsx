@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   AppWindow,
   ArrowLeft,
-  Check,
   Code2,
   Coins,
   Crown,
@@ -29,9 +28,11 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { PaymentCheckoutModal } from "@/components/billing/PaymentCheckoutModal";
 import { AnimatedBackdrop } from "@/components/theme/AnimatedBackdrop";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { isProPlanTier, PRO_FEATURE_LIST } from "@/lib/billing/plans";
+import { formatPaymentSummary } from "@/lib/billing/payment";
+import { isProPlanTier } from "@/lib/billing/plans";
 import { APP_CLONE_PRESETS, findAppPreset } from "@/lib/cloner/presets";
 import { buildSandboxedPreviewHtml, scanFilesForSecrets } from "@/lib/preview/bundler";
 import { STARTER_TEMPLATES } from "@/lib/templates/catalog";
@@ -129,7 +130,6 @@ export function BuilderStudio() {
   const [creditBalance, setCreditBalance] = useState<number | null>(null);
   const [planTier, setPlanTier] = useState<string>("free");
   const [proModalFeature, setProModalFeature] = useState<string | null>(null);
-  const [upgradingPlan, setUpgradingPlan] = useState<"upgrade_pro_monthly" | "upgrade_pro_semiannual" | null>(null);
   const [draftFiles, setDraftFiles] = useState<ProjectFile[]>([]);
   const [selectedPath, setSelectedPath] = useState<string>("index.html");
 
@@ -685,37 +685,6 @@ export function BuilderStudio() {
       return;
     }
     await runAppCloneRequest(normalized, cloneAppUrlTweaks, "clone_app_url");
-  }
-
-  async function handleUpgradeInStudio(action: "upgrade_pro_monthly" | "upgrade_pro_semiannual") {
-    setUpgradingPlan(action);
-    try {
-      const res = await fetch("/api/billing/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
-      });
-      const data = await safeReadJson<{
-        workspace?: { planTier: string };
-        creditBalance?: number;
-      }>(res);
-      if (!res.ok) {
-        setNotice({ type: "error", text: data.error ?? "Upgrade failed." });
-        return;
-      }
-      if (data.workspace?.planTier) setPlanTier(data.workspace.planTier);
-      if (typeof data.creditBalance === "number") setCreditBalance(data.creditBalance);
-      setProModalFeature(null);
-      setNotice({
-        type: "ok",
-        text:
-          action === "upgrade_pro_semiannual"
-            ? "Pro 6-Month Pass ($50) activated! Added +3,000 credits & unlocked all Pro tools."
-            : "Pro Monthly ($10/mo) activated! Added +500 credits & unlocked all Pro tools.",
-      });
-    } finally {
-      setUpgradingPlan(null);
-    }
   }
 
   const isPro = isProPlanTier(planTier);
@@ -1541,112 +1510,27 @@ export function BuilderStudio() {
         </section>
       </div>
 
-      {/* Pro Upgrade Modal */}
+      {/* Pro Payment Checkout Modal */}
       {proModalFeature && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Upgrade to Pro"
-            className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl animate-enter-up"
-          >
-            <div className="h-1 w-full bg-blue-600 dark:bg-blue-500" />
-            <div className="p-6 space-y-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 rounded-full">
-                    <Crown className="w-3 h-3" />
-                    Pro Version Required
-                  </div>
-                  <h2 className="text-lg font-semibold text-slate-900 dark:text-zinc-100">
-                    Unlock {proModalFeature}
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400">
-                    Choose Monthly ($10/month) or save $10 with the 6-Month Pass ($50).
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setProModalFeature(null)}
-                  aria-label="Close upgrade modal"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl p-3.5">
-                {PRO_FEATURE_LIST.map((feat) => (
-                  <li key={feat} className="flex items-center gap-1.5">
-                    <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  disabled={upgradingPlan !== null}
-                  onClick={() => handleUpgradeInStudio("upgrade_pro_monthly")}
-                  className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 hover:border-slate-400 dark:hover:border-zinc-600 p-4 text-left space-y-1 cursor-pointer transition disabled:opacity-50"
-                >
-                  <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
-                    Pro Monthly
-                  </div>
-                  <div className="text-xl font-bold text-slate-900 dark:text-zinc-100">
-                    $10 <span className="text-xs font-normal text-slate-500">/ month</span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-zinc-400">
-                    {upgradingPlan === "upgrade_pro_monthly"
-                      ? "Activating..."
-                      : "+500 Pro credits included"}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={upgradingPlan !== null}
-                  onClick={() => handleUpgradeInStudio("upgrade_pro_semiannual")}
-                  className="relative rounded-xl border-2 border-blue-600 bg-blue-50/70 dark:bg-blue-950/30 hover:bg-blue-50 dark:hover:bg-blue-950/50 p-4 text-left space-y-1 cursor-pointer transition disabled:opacity-50"
-                >
-                  <span className="absolute -top-2.5 right-3 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-600 text-white">
-                    Save $10
-                  </span>
-                  <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
-                    Pro 6 Months
-                  </div>
-                  <div className="text-xl font-bold text-slate-900 dark:text-zinc-100">
-                    $50 <span className="text-xs font-normal text-slate-500">/ 6 months</span>
-                  </div>
-                  <div className="text-[11px] text-blue-700 dark:text-blue-300 font-medium">
-                    {upgradingPlan === "upgrade_pro_semiannual"
-                      ? "Activating..."
-                      : "+3,000 Pro credits ($8.33/mo)"}
-                  </div>
-                </button>
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
-                <Link href="/billing" className="text-blue-600 dark:text-blue-400 hover:underline">
-                  View full plan comparison &amp; ledger
-                </Link>
-                {targetKind === "website" && cloneUrlMode === "ai" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCloneUrlMode("blueprint");
-                      setProModalFeature(null);
-                    }}
-                    className="text-slate-600 dark:text-zinc-300 hover:underline cursor-pointer"
-                  >
-                    Use Free Fast Structure instead
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <PaymentCheckoutModal
+          key={proModalFeature}
+          open
+          initialAction="upgrade_pro_monthly"
+          featureContext={proModalFeature}
+          onClose={() => setProModalFeature(null)}
+          onSuccess={({ action, planTier: nextTier, creditBalance: nextBalance, payment }) => {
+            setPlanTier(nextTier);
+            setCreditBalance(nextBalance);
+            setProModalFeature(null);
+            setNotice({
+              type: "ok",
+              text:
+                action === "upgrade_pro_semiannual"
+                  ? `Paid $50.00 via ${formatPaymentSummary(payment)} — Pro 6-Month Pass activated (+3,000 credits)!`
+                  : `Paid $10.00 via ${formatPaymentSummary(payment)} — Pro Monthly activated (+500 credits)!`,
+            });
+          }}
+        />
       )}
     </div>
   );

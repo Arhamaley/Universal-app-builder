@@ -3,6 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { generateProjectFiles } from "@/lib/ai/generator";
 import { dummyVerifyPassword, hashPassword, verifyPassword } from "@/lib/auth/password";
+import { formatPaymentSummary, type PaymentReceiptInput } from "@/lib/billing/payment";
 import {
   executeAppClone,
   executeWebsiteClone,
@@ -746,12 +747,13 @@ export async function applyBillingAction(
   role: WorkspaceRole = "owner",
   actorId = "user_demo",
   dbPath = DEFAULT_DB_PATH,
+  payment?: PaymentReceiptInput,
 ): Promise<{
   workspace: WorkspaceSummary;
   creditBalance: number;
 }> {
   if (shouldUsePostgres(dbPath)) {
-    return pgApplyBillingAction(action, workspaceId, role, actorId);
+    return pgApplyBillingAction(action, workspaceId, role, actorId, payment);
   }
   assertWorkspacePermission(role, "workspace:manage_billing");
   const state = await readState(dbPath);
@@ -761,6 +763,7 @@ export async function applyBillingAction(
   }
 
   const now = new Date().toISOString();
+  const paymentNote = payment ? ` via ${formatPaymentSummary(payment)}` : "";
   if (action === "upgrade_pro" || action === "upgrade_pro_monthly") {
     workspace.planTier = "pro";
     state.creditLedger.push({
@@ -777,7 +780,7 @@ export async function applyBillingAction(
       action: "billing.plan_upgraded",
       resourceType: "workspace",
       resourceId: workspaceId,
-      summary: "Activated Pro Monthly ($10/mo) and granted 500 credits",
+      summary: `Paid $10.00${paymentNote} — Activated Pro Monthly ($10/mo) and granted 500 credits`,
     });
   } else if (action === "upgrade_pro_semiannual") {
     workspace.planTier = "pro_6m";
@@ -795,7 +798,7 @@ export async function applyBillingAction(
       action: "billing.plan_upgraded",
       resourceType: "workspace",
       resourceId: workspaceId,
-      summary: "Activated Pro 6-Month Pass ($50 / 6 mo) and granted 3,000 credits",
+      summary: `Paid $50.00${paymentNote} — Activated Pro 6-Month Pass ($50 / 6 mo) and granted 3,000 credits`,
     });
   } else {
     state.creditLedger.push({
@@ -812,7 +815,7 @@ export async function applyBillingAction(
       action: "billing.credits_topped_up",
       resourceType: "workspace",
       resourceId: workspaceId,
-      summary: "Purchased +100 AI credit top-up pack",
+      summary: `Paid $5.00${paymentNote} — Purchased +100 AI credit top-up pack`,
     });
   }
 

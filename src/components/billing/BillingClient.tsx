@@ -2,9 +2,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Coins, Crown, Loader2, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import {
+  Check,
+  Coins,
+  CreditCard,
+  Crown,
+  ShieldCheck,
+  Sparkles,
+  Zap,
+} from "lucide-react";
+import {
+  PaymentCheckoutModal,
+  SAVED_PAYMENT_STORAGE_KEY,
+} from "@/components/billing/PaymentCheckoutModal";
 import { TopNav } from "@/components/layout/TopNav";
 import { AnimatedBackdrop } from "@/components/theme/AnimatedBackdrop";
+import { formatPaymentSummary, type PaymentReceiptInput } from "@/lib/billing/payment";
 import {
   formatPlanLabel,
   isProPlanTier,
@@ -32,13 +45,14 @@ interface OverviewData {
   creditBalance: number;
   creditLedger: LedgerItem[];
   auditLogs: AuditItem[];
-  session: { role: string; name: string };
+  session: { role: string; name: string; email?: string };
 }
 
 export function BillingClient() {
   const router = useRouter();
   const [data, setData] = useState<OverviewData | null>(null);
-  const [busy, setBusy] = useState<BillingCheckoutAction | null>(null);
+  const [checkoutAction, setCheckoutAction] = useState<BillingCheckoutAction | null>(null);
+  const [savedPayment, setSavedPayment] = useState<PaymentReceiptInput | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "error"; text: string } | null>(null);
 
   const refreshOverview = useCallback(async () => {
@@ -54,6 +68,18 @@ export function BillingClient() {
 
   useEffect(() => {
     let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const raw = localStorage.getItem(SAVED_PAYMENT_STORAGE_KEY);
+        if (raw) {
+          setSavedPayment(JSON.parse(raw) as PaymentReceiptInput);
+        }
+      } catch {
+        // Ignore invalid cached payment summary
+      }
+    });
+
     fetch("/api/projects")
       .then(async (res) => {
         if (!active) return null;
@@ -71,39 +97,6 @@ export function BillingClient() {
       active = false;
     };
   }, [router]);
-
-  async function handleAction(action: BillingCheckoutAction) {
-    setBusy(action);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/billing/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setFeedback({ type: "error", text: json.error ?? "Billing action denied." });
-        return;
-      }
-      await refreshOverview();
-      if (action === "upgrade_pro_semiannual") {
-        setFeedback({
-          type: "ok",
-          text: "Pro 6-Month Pass ($50 / 6 months) activated! Unlocked all Pro features and added +3,000 credits.",
-        });
-      } else if (action === "upgrade_pro_monthly" || action === "upgrade_pro") {
-        setFeedback({
-          type: "ok",
-          text: "Pro Monthly ($10/month) activated! Unlocked all Pro features and added +500 credits.",
-        });
-      } else {
-        setFeedback({ type: "ok", text: "Added +100 credits to your workspace." });
-      }
-    } finally {
-      setBusy(null);
-    }
-  }
 
   async function handleSignOut() {
     await fetch("/api/auth/session", { method: "DELETE" });
@@ -131,7 +124,7 @@ export function BillingClient() {
         {/* Top Status & Credit Banner */}
         <section className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-sm">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 text-xs font-medium">
+            <div className="inline-flex items-center gap-2 text-xs font-medium flex-wrap">
               <span
                 className={cn(
                   "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border font-semibold",
@@ -151,10 +144,10 @@ export function BillingClient() {
               )}
             </div>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-              Plans, Pro Features &amp; Credits
+              Plans, Pro Payment &amp; Credits
             </h1>
             <p className="text-xs text-slate-500 dark:text-zinc-400">
-              Upgrade for AI Full Replica website cloning, external App URL cloning, ZIP code exports, and bulk Pro credits.
+              Pay securely via Credit/Debit Card or PayPal for AI Full Replica cloning, external App URL cloning, and ZIP exports.
             </p>
           </div>
 
@@ -171,13 +164,45 @@ export function BillingClient() {
 
             <button
               type="button"
-              disabled={busy !== null}
-              onClick={() => handleAction("topup_100")}
-              className="px-4 py-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-800 dark:text-zinc-200 cursor-pointer transition disabled:opacity-50"
+              onClick={() => {
+                setFeedback(null);
+                setCheckoutAction("topup_100");
+              }}
+              className="px-4 py-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-800 dark:text-zinc-200 cursor-pointer transition"
             >
-              {busy === "topup_100" ? "Adding..." : "+100 Credit Top-Up"}
+              +100 Credits ($5)
             </button>
           </div>
+        </section>
+
+        {/* Payment Method Strip */}
+        <section className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 text-xs">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 flex items-center justify-center shrink-0">
+              <CreditCard className="w-4 h-4 text-slate-700 dark:text-zinc-200" />
+            </div>
+            <div>
+              <div className="font-semibold text-slate-900 dark:text-zinc-100">
+                Payment Method:{" "}
+                {savedPayment ? formatPaymentSummary(savedPayment) : "Not configured yet"}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                {savedPayment && savedPayment.method === "card"
+                  ? `Expires ${savedPayment.expMonth}/${savedPayment.expYear} · ${savedPayment.billingEmail}`
+                  : savedPayment
+                    ? `Receipt email: ${savedPayment.billingEmail}`
+                    : "Supports Visa, Mastercard, Amex, or PayPal at checkout."}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setCheckoutAction("upgrade_pro_monthly")}
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 hover:border-blue-600 text-slate-700 dark:text-zinc-200 cursor-pointer transition self-start sm:self-auto"
+          >
+            {savedPayment ? "Update & Pay" : "Add Payment Method"}
+          </button>
         </section>
 
         {feedback && (
@@ -268,29 +293,27 @@ export function BillingClient() {
                 {plan.action ? (
                   <button
                     type="button"
-                    disabled={busy !== null}
-                    onClick={() => handleAction(plan.action!)}
+                    onClick={() => {
+                      setFeedback(null);
+                      setCheckoutAction(plan.action!);
+                    }}
                     className={cn(
-                      "w-full py-2.5 px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50",
+                      "w-full py-2.5 px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer",
                       isSemiannual
                         ? "bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
                         : "bg-slate-900 dark:bg-zinc-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-zinc-950",
                     )}
                   >
-                    {busy === plan.action ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : isSemiannual ? (
+                    {isSemiannual ? (
                       <Zap className="w-3.5 h-3.5" />
                     ) : (
                       <Sparkles className="w-3.5 h-3.5" />
                     )}
-                    {busy === plan.action
-                      ? "Activating..."
-                      : isCurrent
-                        ? `Renew ${plan.name} (${plan.priceLabel})`
-                        : isSemiannual
-                          ? "Get 6-Month Pro · $50"
-                          : "Upgrade Monthly · $10"}
+                    {isCurrent
+                      ? `Renew ${plan.name} (${plan.priceLabel})`
+                      : isSemiannual
+                        ? "Pay $50 · Pro 6 Months"
+                        : "Pay $10 · Pro Monthly"}
                   </button>
                 ) : (
                   <div className="w-full py-2.5 px-4 rounded-xl text-xs font-medium text-center border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400">
@@ -331,7 +354,7 @@ export function BillingClient() {
 
           <div className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-5 space-y-3">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-              Activity Log
+              Payment Receipts &amp; Activity Log
             </h2>
             <div className="space-y-1.5 max-h-72 overflow-y-auto">
               {(data?.auditLogs ?? []).map((log) => (
@@ -347,6 +370,37 @@ export function BillingClient() {
           </div>
         </section>
       </main>
+
+      {checkoutAction && (
+        <PaymentCheckoutModal
+          key={checkoutAction}
+          open
+          initialAction={checkoutAction}
+          defaultEmail={data?.session.email ?? ""}
+          onClose={() => setCheckoutAction(null)}
+          onSuccess={async ({ action, payment }) => {
+            setSavedPayment(payment);
+            setCheckoutAction(null);
+            await refreshOverview();
+            if (action === "upgrade_pro_semiannual") {
+              setFeedback({
+                type: "ok",
+                text: `Payment succeeded via ${formatPaymentSummary(payment)} — Pro 6-Month Pass ($50) activated with +3,000 credits!`,
+              });
+            } else if (action === "upgrade_pro_monthly" || action === "upgrade_pro") {
+              setFeedback({
+                type: "ok",
+                text: `Payment succeeded via ${formatPaymentSummary(payment)} — Pro Monthly ($10/mo) activated with +500 credits!`,
+              });
+            } else {
+              setFeedback({
+                type: "ok",
+                text: `Payment succeeded via ${formatPaymentSummary(payment)} — +100 credits added.`,
+              });
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
