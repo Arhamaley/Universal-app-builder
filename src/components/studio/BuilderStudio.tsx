@@ -1356,7 +1356,7 @@ export function BuilderStudio() {
                   <iframe
                     key={`${project?.id ?? "none"}-${project?.activeVersionNumber ?? 0}-${previewNonce}-${draftFiles.length}-${previewHtml.length}`}
                     title="Sandboxed app preview"
-                    sandbox="allow-scripts allow-forms"
+                    sandbox="allow-scripts allow-forms allow-modals"
                     srcDoc={previewHtml}
                     className="flex-1 w-full bg-white"
                   />

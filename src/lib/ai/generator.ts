@@ -1062,6 +1062,7 @@ export async function generateProjectFiles(
     "- NEVER use dead route links like href=\"/about\", href=\"/menu\", href=\"contact.html\", or form action=\"/submit\".\n" +
     "- Every navigation item (Home, About, Menu, Services, Pricing, Contact, etc.) MUST use either <a href=\"#section-id\"> linked to a full <section id=\"section-id\"> OR JS view/tab switching (data-view) with complete realistic content inside EVERY view.\n" +
     "- Every button, filter, tab, search input, cart/booking widget, modal, and form MUST work completely in vanilla JS (app.js) with instant visual updates.\n" +
+    "- NEVER use window.prompt(), alert(), or confirm() — always use inline forms/inputs or HTML modals. ALWAYS pre-populate realistic sample items/cards/data on initial load so dashboards/boards never look empty.\n" +
     "Reply ONLY using this exact delimiter format (no markdown code fences around the output):\n" +
     "===SUMMARY===\nOne short sentence describing what was built\n" +
     "===FILE:index.html===\nComplete valid HTML5 document\n" +

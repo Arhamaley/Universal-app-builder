@@ -62,7 +62,7 @@ async function PublicPreviewLoader({ params }: { params: Promise<{ id: string }>
 
       <iframe
         title={`Public preview: ${preview.name}`}
-        sandbox="allow-scripts allow-forms"
+        sandbox="allow-scripts allow-forms allow-modals"
         srcDoc={html}
         className="flex-1 w-full bg-white border-0"
       />
