@@ -25,6 +25,7 @@ interface WorkspaceOverviewResponse {
 export function DashboardClient() {
   const router = useRouter();
   const [overview, setOverview] = useState<WorkspaceOverviewResponse | null>(null);
+  const [signedOut, setSignedOut] = useState<boolean>(false);
   const [navigatingTo, setNavigatingTo] = useState<"app" | "website" | null>(null);
 
   useEffect(() => {
@@ -33,11 +34,13 @@ export function DashboardClient() {
       .then(async (res) => {
         if (!active) return;
         if (res.status === 401) {
+          setSignedOut(true);
           router.replace("/login");
           return;
         }
         const data = (await res.json()) as WorkspaceOverviewResponse;
         if (active) {
+          setSignedOut(false);
           setOverview(data);
         }
       })
@@ -69,7 +72,7 @@ export function DashboardClient() {
           activePath="/"
           creditBalance={overview?.creditBalance}
           userName={overview?.session.name}
-          signedOut={!overview}
+          signedOut={signedOut}
           onSignOut={handleSignOut}
         />
       </div>

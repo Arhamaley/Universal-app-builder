@@ -29,10 +29,10 @@ export const GEMINI_FALLBACK_MODELS = [
 
 const RETRYABLE_STATUS_CODES = new Set([400, 404, 429, 500, 502, 503, 504]);
 const MODEL_COOLDOWN_UNTIL = new Map<string, number>();
-const TOTAL_GENERATION_BUDGET_MS = 22_000;
+const TOTAL_GENERATION_BUDGET_MS = 38_000;
 
 function getModelTimeoutMs(modelName: string, remainingBudgetMs: number): number {
-  const baseMs = modelName.includes("lite") ? 12_000 : 14_000;
+  const baseMs = modelName === "gemini-flash-lite-latest" ? 22_000 : 15_000;
   return Math.max(4_000, Math.min(baseMs, remainingBudgetMs));
 }
 
@@ -470,6 +470,267 @@ document.getElementById("contact-form")?.addEventListener("submit", (e) => {
   ];
 }
 
+function buildExpenseTrackerFiles(title: string): ProjectFile[] {
+  return [
+    {
+      path: "index.html",
+      language: "html",
+      content: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)}</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <span class="tag">Finance Workspace</span>
+        <h1>${escapeHtml(title)}</h1>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Total Spent</span>
+        <strong id="total-amount">$0.00</strong>
+      </div>
+    </header>
+    <form id="expense-form" class="entry-form">
+      <input id="exp-title" type="text" required placeholder="Expense description (e.g. Coffee)" />
+      <input id="exp-amount" type="number" min="0.01" step="0.01" required placeholder="Amount ($)" />
+      <select id="exp-cat" aria-label="Category">
+        <option value="Food">Food</option>
+        <option value="Transport">Transport</option>
+        <option value="Utilities">Utilities</option>
+        <option value="Other">Other</option>
+      </select>
+      <button type="submit">Add Expense</button>
+    </form>
+    <div class="filters">
+      <button type="button" class="chip active" data-cat="All">All</button>
+      <button type="button" class="chip" data-cat="Food">Food</button>
+      <button type="button" class="chip" data-cat="Transport">Transport</button>
+      <button type="button" class="chip" data-cat="Utilities">Utilities</button>
+    </div>
+    <ul id="expense-list" class="exp-list"></ul>
+  </main>
+</body>
+</html>`,
+    },
+    {
+      path: "styles.css",
+      language: "css",
+      content: `* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, -apple-system, sans-serif; background: #09090b; color: #f4f4f5; padding: 32px 16px; min-height: 100vh; }
+.shell { max-width: 680px; margin: 0 auto; background: #18181b; border: 1px solid #27272a; border-radius: 16px; padding: 24px; }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+.tag { font-size: 0.72rem; color: #34d399; background: rgba(16,185,129,0.14); padding: 3px 10px; border-radius: 999px; display: inline-block; margin-bottom: 6px; }
+h1 { font-size: 1.35rem; }
+.stat-box { background: #09090b; border: 1px solid #27272a; padding: 10px 16px; border-radius: 12px; text-align: right; }
+.stat-label { display: block; font-size: 0.72rem; color: #a1a1aa; }
+#total-amount { font-size: 1.25rem; color: #34d399; }
+.entry-form { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 8px; margin-bottom: 16px; }
+.entry-form input, .entry-form select { background: #09090b; border: 1px solid #27272a; color: #f4f4f5; padding: 9px 10px; border-radius: 8px; }
+.entry-form button { background: #2563eb; color: #fff; border: none; padding: 9px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+.filters { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.chip { background: transparent; border: 1px solid #27272a; color: #a1a1aa; padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; cursor: pointer; }
+.chip.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+.exp-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.exp-row { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; background: #09090b; border: 1px solid #27272a; border-radius: 10px; font-size: 0.9rem; }
+.exp-meta { display: flex; align-items: center; gap: 10px; }
+.cat-pill { font-size: 0.72rem; background: #27272a; color: #d4d4d8; padding: 2px 8px; border-radius: 999px; }
+.del-btn { background: transparent; border: none; color: #71717a; cursor: pointer; margin-left: 10px; font-size: 1rem; }
+@media (max-width: 600px) { .entry-form { grid-template-columns: 1fr; } }`,
+    },
+    {
+      path: "app.js",
+      language: "ts",
+      content: `const expenses = [
+  { id: 1, title: "Cloud Hosting", amount: 24.0, category: "Utilities" },
+  { id: 2, title: "Team Espresso", amount: 12.5, category: "Food" },
+];
+let activeCat = "All";
+const listEl = document.getElementById("expense-list");
+const totalEl = document.getElementById("total-amount");
+const form = document.getElementById("expense-form");
+
+function render() {
+  const filtered = activeCat === "All" ? expenses : expenses.filter((e) => e.category === activeCat);
+  const sum = filtered.reduce((acc, e) => acc + e.amount, 0);
+  if (totalEl) totalEl.textContent = "$" + sum.toFixed(2);
+  if (!listEl) return;
+  listEl.innerHTML = "";
+  filtered.forEach((item) => {
+    const li = document.createElement("li");
+    li.className = "exp-row";
+    li.innerHTML = "<span>" + item.title + "</span>";
+    const meta = document.createElement("div");
+    meta.className = "exp-meta";
+    meta.innerHTML = '<span class="cat-pill">' + item.category + "</span><strong>$" + item.amount.toFixed(2) + "</strong>";
+    const del = document.createElement("button");
+    del.className = "del-btn";
+    del.textContent = "×";
+    del.addEventListener("click", () => {
+      const idx = expenses.findIndex((x) => x.id === item.id);
+      if (idx !== -1) expenses.splice(idx, 1);
+      render();
+    });
+    meta.appendChild(del);
+    li.appendChild(meta);
+    listEl.appendChild(li);
+  });
+}
+
+form?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const t = document.getElementById("exp-title").value.trim();
+  const a = Number.parseFloat(document.getElementById("exp-amount").value);
+  const c = document.getElementById("exp-cat").value;
+  if (!t || !Number.isFinite(a) || a <= 0) return;
+  expenses.unshift({ id: Date.now(), title: t, amount: a, category: c });
+  form.reset();
+  render();
+});
+
+document.querySelectorAll(".chip").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activeCat = btn.getAttribute("data-cat") || "All";
+    document.querySelectorAll(".chip").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    render();
+  });
+});
+render();`,
+    },
+  ];
+}
+
+function buildKanbanBoardFiles(title: string): ProjectFile[] {
+  return [
+    {
+      path: "index.html",
+      language: "html",
+      content: `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)}</title>
+</head>
+<body>
+  <main class="board-wrap">
+    <header class="board-head">
+      <div>
+        <span class="badge">Kanban Board</span>
+        <h1>${escapeHtml(title)}</h1>
+      </div>
+      <input id="card-search" type="search" placeholder="Filter cards..." />
+    </header>
+    <div id="columns" class="columns"></div>
+  </main>
+</body>
+</html>`,
+    },
+    {
+      path: "styles.css",
+      language: "css",
+      content: `* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, -apple-system, sans-serif; background: #09090b; color: #f4f4f5; padding: 24px; min-height: 100vh; }
+.board-wrap { max-width: 1080px; margin: 0 auto; }
+.board-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.badge { font-size: 0.72rem; color: #93c5fd; background: rgba(59,130,246,0.16); padding: 3px 10px; border-radius: 999px; display: inline-block; margin-bottom: 6px; }
+h1 { font-size: 1.35rem; }
+#card-search { background: #18181b; border: 1px solid #27272a; color: #f4f4f5; padding: 8px 12px; border-radius: 8px; min-width: 220px; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; }
+.col { background: #18181b; border: 1px solid #27272a; border-radius: 14px; padding: 14px; }
+.col-head { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 12px; }
+.col-count { color: #a1a1aa; font-family: monospace; }
+.cards { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.k-card { background: #09090b; border: 1px solid #27272a; border-radius: 10px; padding: 10px; font-size: 0.85rem; }
+.k-actions { display: flex; gap: 6px; margin-top: 8px; }
+.k-btn { font-size: 0.72rem; background: #27272a; color: #e4e4e7; border: none; padding: 3px 8px; border-radius: 6px; cursor: pointer; }
+.add-form { display: flex; gap: 6px; }
+.add-form input { flex: 1; background: #09090b; border: 1px solid #27272a; color: #f4f4f5; padding: 7px 9px; border-radius: 8px; font-size: 0.8rem; }
+.add-form button { background: #2563eb; color: #fff; border: none; padding: 7px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }`,
+    },
+    {
+      path: "app.js",
+      language: "ts",
+      content: `const cols = [
+  { id: "todo", name: "To Do", items: ["Plan sprint tasks", "Design system review"] },
+  { id: "doing", name: "In Progress", items: ["Build interactive UI"] },
+  { id: "done", name: "Done", items: ["Setup repository"] },
+];
+let q = "";
+const wrap = document.getElementById("columns");
+const searchEl = document.getElementById("card-search");
+
+function render() {
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  cols.forEach((col, ci) => {
+    const visible = col.items.filter((txt) => txt.toLowerCase().includes(q));
+    const el = document.createElement("section");
+    el.className = "col";
+    el.innerHTML = '<div class="col-head"><span>' + col.name + '</span><span class="col-count">' + visible.length + "</span></div>";
+    const list = document.createElement("div");
+    list.className = "cards";
+    visible.forEach((txt) => {
+      const card = document.createElement("div");
+      card.className = "k-card";
+      const p = document.createElement("p");
+      p.textContent = txt;
+      card.appendChild(p);
+      const act = document.createElement("div");
+      act.className = "k-actions";
+      if (ci > 0) {
+        const b = document.createElement("button");
+        b.className = "k-btn";
+        b.textContent = "←";
+        b.onclick = () => {
+          const idx = col.items.indexOf(txt);
+          if (idx > -1) { col.items.splice(idx, 1); cols[ci - 1].items.push(txt); render(); }
+        };
+        act.appendChild(b);
+      }
+      if (ci < cols.length - 1) {
+        const f = document.createElement("button");
+        f.className = "k-btn";
+        f.textContent = "→";
+        f.onclick = () => {
+          const idx = col.items.indexOf(txt);
+          if (idx > -1) { col.items.splice(idx, 1); cols[ci + 1].items.push(txt); render(); }
+        };
+        act.appendChild(f);
+      }
+      card.appendChild(act);
+      list.appendChild(card);
+    });
+    el.appendChild(list);
+    const form = document.createElement("form");
+    form.className = "add-form";
+    form.innerHTML = '<input type="text" required placeholder="+ Add card..." /><button type="submit">Add</button>';
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = form.querySelector("input");
+      if (inp && inp.value.trim()) {
+        col.items.push(inp.value.trim());
+        render();
+      }
+    });
+    el.appendChild(form);
+    wrap.appendChild(el);
+  });
+}
+
+searchEl?.addEventListener("input", () => {
+  q = searchEl.value.trim().toLowerCase();
+  render();
+});
+render();`,
+    },
+  ];
+}
+
 /**
  * Deterministic local app-modification engine used when GEMINI_API_KEY is unset
  * or when all cloud models are temporarily experiencing capacity spikes.
@@ -491,12 +752,14 @@ function runLocalBuilderEngine(
     currentFiles.some((f) =>
       f.content.includes("Use the AI prompt box to customize this app"),
     );
+  const wantsKanban = lower.includes("trello") || lower.includes("kanban");
+  const wantsExpense =
+    lower.includes("expense") ||
+    lower.includes("budget") ||
+    lower.includes("spending") ||
+    lower.includes("finance");
   const wantsTodo =
-    lower.includes("todo") ||
-    lower.includes("task") ||
-    lower.includes("checklist") ||
-    lower.includes("trello") ||
-    lower.includes("kanban");
+    lower.includes("todo") || lower.includes("task") || lower.includes("checklist");
   const wantsCalc = lower.includes("calculator") || lower.includes("calc");
   const wantsFullAppBuild =
     isBlankStarter ||
@@ -508,6 +771,30 @@ function runLocalBuilderEngine(
       !wantsLightTheme);
 
   const title = deriveTitleFromPrompt(prompt);
+
+  if (wantsKanban) {
+    return {
+      files: buildKanbanBoardFiles(title),
+      summary: `${fallbackReason ? `${fallbackReason} — ` : ""}Built interactive Kanban board`,
+      modelName: "local-builder-v1",
+      mode: "local_engine",
+      inputTokens: Math.ceil(prompt.length / 4),
+      outputTokens: 340,
+      creditsCharged: 5,
+    };
+  }
+
+  if (wantsExpense) {
+    return {
+      files: buildExpenseTrackerFiles(title),
+      summary: `${fallbackReason ? `${fallbackReason} — ` : ""}Built interactive ${title}`,
+      modelName: "local-builder-v1",
+      mode: "local_engine",
+      inputTokens: Math.ceil(prompt.length / 4),
+      outputTokens: 340,
+      creditsCharged: 5,
+    };
+  }
 
   if (wantsTodo) {
     return {
@@ -660,12 +947,12 @@ async function requestGoogleModel(
   const requestBody = isGemma
     ? {
         contents: [{ role: "user", parts: [{ text: combinedPrompt }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 6144 },
+        generationConfig: { temperature: 0.3, maxOutputTokens: 4096 },
       }
     : {
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents: [{ role: "user", parts: [{ text: userPayload }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 6144 },
+        generationConfig: { temperature: 0.3, maxOutputTokens: 4096 },
       };
 
   try {
