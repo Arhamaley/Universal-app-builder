@@ -121,6 +121,12 @@ describe("generateProjectFiles (local builder engine and Gemini fallback)", () =
     expect(delimited.files).toHaveLength(3);
     expect(delimited.files[1]?.language).toBe("css");
 
+    expect(() =>
+      parseGeneratedOutput(
+        `===SUMMARY===\nCut\n===FILE:index.html===\n<html><body></body></html>\n===FILE:app.js===\nfunction render() { const x = \`<div>broken`,
+      ),
+    ).toThrow();
+
     const parsed = extractJsonFromModelText(
       'Here is your app:\n```json\n{"summary":"ok","files":[]}\n```',
     ) as { summary: string };

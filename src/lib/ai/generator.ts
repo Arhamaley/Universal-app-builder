@@ -1,3 +1,4 @@
+import vm from "node:vm";
 import { z } from "zod";
 import {
   buildClonedFilesFromBlueprint,
@@ -81,6 +82,14 @@ export function parseGeneratedOutput(
         !/<\/body>/i.test(htmlFile.content)
       ) {
         throw new Error("Truncated HTML output missing closing </body> tag.");
+      }
+      for (const jsFile of files) {
+        if (jsFile.path.endsWith(".js") && !rawText.includes("===END===")) {
+          // Validate completeness if stream stopped before ===END===
+          new vm.Script(jsFile.content);
+        } else if (jsFile.path.endsWith(".js")) {
+          new vm.Script(jsFile.content);
+        }
       }
       const hasCss = files.some((f) => f.path.endsWith(".css"));
       if (!hasCss && htmlFile && !/<style[\s>]/i.test(htmlFile.content)) {
@@ -947,12 +956,12 @@ async function requestGoogleModel(
   const requestBody = isGemma
     ? {
         contents: [{ role: "user", parts: [{ text: combinedPrompt }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 4096 },
+        generationConfig: { temperature: 0.3, maxOutputTokens: 8192 },
       }
     : {
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents: [{ role: "user", parts: [{ text: userPayload }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 4096 },
+        generationConfig: { temperature: 0.3, maxOutputTokens: 8192 },
       };
 
   try {
