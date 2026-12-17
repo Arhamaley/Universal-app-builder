@@ -1,6 +1,11 @@
 import vm from "node:vm";
 import { z } from "zod";
 import {
+  buildAnalyticsDashboardCloneFiles,
+  buildMediaPlayerCloneFiles,
+  buildStorefrontCloneFiles,
+} from "@/lib/ai/rich-archetypes";
+import {
   buildClonedFilesFromBlueprint,
   type ExtractedPageBlueprint,
 } from "@/lib/cloner/extract";
@@ -385,12 +390,24 @@ function buildCustomLandingFiles(title: string): ProjectFile[] {
       </div>
     </nav>
     <header class="hero">
-      <span class="pill">Production Ready • Built with Universal App Builder</span>
+      <span class="pill">Production Ready • Interactive Graphics &amp; Motion</span>
       <h1>${escapeHtml(title)}</h1>
-      <p>Designed with responsive layouts, interactive pricing, and working navigation across every section.</p>
+      <p>Designed with responsive layouts, inline vector graphics, smooth animations, interactive pricing, and working navigation across every section.</p>
       <div class="actions">
         <button id="hero-cta" class="btn-primary">Launch Now</button>
         <button id="billing-toggle" class="btn-secondary">Monthly Plan</button>
+      </div>
+      <div class="hero-graphic" aria-hidden="true">
+        <svg viewBox="0 0 560 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="4" y="6" width="552" height="138" rx="16" fill="#18181b" stroke="#27272a" stroke-width="1.5"/>
+          <rect x="26" y="28" width="130" height="14" rx="7" fill="#6366f1" fill-opacity="0.3"/>
+          <rect x="26" y="54" width="190" height="10" rx="5" fill="#27272a"/>
+          <rect x="26" y="74" width="160" height="10" rx="5" fill="#27272a"/>
+          <rect x="26" y="98" width="94" height="26" rx="8" fill="#6366f1"/>
+          <path d="M270 112 L320 74 L368 92 L430 42 L488 64 L528 32" stroke="#34d399" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="430" cy="42" r="6" fill="#34d399"/>
+          <circle cx="528" cy="32" r="6" fill="#6366f1"/>
+        </svg>
       </div>
     </header>
     <section id="features" class="grid">
@@ -425,11 +442,16 @@ function buildCustomLandingFiles(title: string): ProjectFile[] {
       content: `* { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: system-ui, -apple-system, sans-serif; background: #09090b; color: #fafafa; line-height: 1.6; }
 .page { max-width: 980px; margin: 0 auto; padding: 24px; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 .nav { display: flex; justify-content: space-between; align-items: center; padding-bottom: 40px; gap: 16px; flex-wrap: wrap; }
 .brand { font-size: 1.05rem; letter-spacing: -0.02em; }
 .nav-links { display: flex; align-items: center; gap: 18px; }
 .nav-links a { color: #a1a1aa; text-decoration: none; font-size: 0.9rem; }
-.hero { text-align: center; padding: 32px 0 44px; }
+.hero { text-align: center; padding: 32px 0 44px; animation: fadeUp 0.5s ease both; }
+.hero-graphic { max-width: 560px; margin: 26px auto 0; }
+.hero-graphic svg { width: 100%; height: auto; display: block; }
+.card { background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 22px; transition: transform 0.2s ease, border-color 0.2s ease; }
+.card:hover { transform: translateY(-3px); border-color: #6366f1; }
 .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 0.78rem; background: rgba(99,102,241,0.16); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.35); margin-bottom: 16px; }
 .hero h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -0.03em; margin-bottom: 12px; }
 .hero p { color: #a1a1aa; max-width: 580px; margin: 0 auto 24px; }
@@ -438,7 +460,6 @@ body { font-family: system-ui, -apple-system, sans-serif; background: #09090b; c
 .btn-secondary { background: #18181b; color: #f4f4f5; border: 1px solid #27272a; padding: 10px 18px; border-radius: 8px; cursor: pointer; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
 .pricing { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.card { background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 22px; }
 .card.featured { border-color: #6366f1; }
 .card h3 { margin-bottom: 8px; font-size: 1.05rem; }
 .card p { color: #a1a1aa; font-size: 0.9rem; }
@@ -761,6 +782,15 @@ function runLocalBuilderEngine(
     currentFiles.some((f) =>
       f.content.includes("Use the AI prompt box to customize this app"),
     );
+  const wantsFoodStore =
+    /\b(foodpanda|ubereats|doordash|deliveroo|zomato|swiggy|restaurant|food delivery)\b/.test(lower);
+  const wantsEcommerce =
+    !wantsFoodStore &&
+    /\b(shopify|amazon|storefront|ecommerce|e-commerce|catalog|shop)\b/.test(lower);
+  const wantsMediaPlayer =
+    /\b(spotify|music player|soundcloud|playlist|audio player|podcast)\b/.test(lower);
+  const wantsDashboard =
+    /\b(stripe|analytics|crm|revenue|invoice|metrics dashboard)\b/.test(lower);
   const wantsKanban = lower.includes("trello") || lower.includes("kanban");
   const wantsExpense =
     lower.includes("expense") ||
@@ -770,16 +800,61 @@ function runLocalBuilderEngine(
   const wantsTodo =
     lower.includes("todo") || lower.includes("task") || lower.includes("checklist");
   const wantsCalc = lower.includes("calculator") || lower.includes("calc");
+  const isStyleOrSectionEditOnly =
+    wantsFaq || wantsTestimonials || wantsWaitlist || Boolean(accent) || wantsLightTheme;
   const wantsFullAppBuild =
     isBlankStarter ||
-    (/\b(build|create|make|generate|clone)\b/i.test(prompt) &&
-      !wantsFaq &&
-      !wantsTestimonials &&
-      !wantsWaitlist &&
-      !accent &&
-      !wantsLightTheme);
+    (/\b(build|create|make|generate|clone)\b/i.test(prompt) && !isStyleOrSectionEditOnly);
 
   const title = deriveTitleFromPrompt(prompt);
+
+  if (wantsFoodStore && !isStyleOrSectionEditOnly) {
+    return {
+      files: buildStorefrontCloneFiles(title, true),
+      summary: `${fallbackReason ? `${fallbackReason} — ` : ""}Built interactive food delivery storefront with SVG art, live cart & motion`,
+      modelName: "local-builder-v2",
+      mode: "local_engine",
+      inputTokens: Math.ceil(prompt.length / 4),
+      outputTokens: 640,
+      creditsCharged: 5,
+    };
+  }
+
+  if (wantsEcommerce && !isStyleOrSectionEditOnly) {
+    return {
+      files: buildStorefrontCloneFiles(title, false),
+      summary: `${fallbackReason ? `${fallbackReason} — ` : ""}Built interactive e-commerce storefront with vector graphics, search & cart`,
+      modelName: "local-builder-v2",
+      mode: "local_engine",
+      inputTokens: Math.ceil(prompt.length / 4),
+      outputTokens: 640,
+      creditsCharged: 5,
+    };
+  }
+
+  if (wantsMediaPlayer && !isStyleOrSectionEditOnly) {
+    return {
+      files: buildMediaPlayerCloneFiles(title),
+      summary: `${fallbackReason ? `${fallbackReason} — ` : ""}Built interactive media player with SVG covers, live equalizer motion & Web Audio`,
+      modelName: "local-builder-v2",
+      mode: "local_engine",
+      inputTokens: Math.ceil(prompt.length / 4),
+      outputTokens: 640,
+      creditsCharged: 5,
+    };
+  }
+
+  if (wantsDashboard && !isStyleOrSectionEditOnly) {
+    return {
+      files: buildAnalyticsDashboardCloneFiles(title),
+      summary: `${fallbackReason ? `${fallbackReason} — ` : ""}Built interactive analytics CRM with animated SVG charts & invoices`,
+      modelName: "local-builder-v2",
+      mode: "local_engine",
+      inputTokens: Math.ceil(prompt.length / 4),
+      outputTokens: 640,
+      creditsCharged: 5,
+    };
+  }
 
   if (wantsKanban) {
     return {
@@ -1054,22 +1129,22 @@ export async function generateProjectFiles(
   }
 
   const systemInstruction =
-    "You are an elite frontend product engineer inside Universal App Builder. " +
-    "Build a complete, polished, responsive, 100% working interactive single-page website or web application matching the user's request. " +
-    "CRITICAL SPEED, NAVIGATION & STYLING RULES:\n" +
-    "- Write ALL styling in self-contained semantic CSS inside styles.css (NEVER emit Tailwind utility classes or external CDNs like cdn.tailwindcss.com, fonts.googleapis.com, or font-awesome). Use crisp system fonts (`system-ui, -apple-system, sans-serif`) and lightweight inline `<svg>` icons.\n" +
-    "- Be fast and concise: keep index.html under 95 lines, styles.css under 100 lines, and app.js under 80 lines so ALL 3 files and `===END===` complete quickly.\n" +
-    "- NEVER use dead route links like href=\"/about\", href=\"/menu\", href=\"contact.html\", or form action=\"/submit\".\n" +
-    "- Every navigation item (Home, About, Menu, Services, Pricing, Contact, etc.) MUST use either <a href=\"#section-id\"> linked to a full <section id=\"section-id\"> OR JS view/tab switching (data-view) with complete realistic content inside EVERY view.\n" +
-    "- Every button, filter, tab, search input, cart/booking widget, modal, and form MUST work completely in vanilla JS (app.js) with instant visual updates.\n" +
-    "- NEVER use window.prompt(), alert(), or confirm() — always use inline forms/inputs or HTML modals. ALWAYS pre-populate realistic sample items/cards/data on initial load so dashboards/boards never look empty.\n" +
+    "You are an elite frontend product & motion engineer inside Universal App Builder. " +
+    "Build a complete, high-fidelity, responsive, 100% interactive web clone or application matching the user's request — including UI layout, real working functionality, CSS motion/animations, rich vector graphics/charts/icons, and images/illustrations.\n" +
+    "CRITICAL FIDELITY, MOTION, GRAPHICS & WORKING LOGIC RULES:\n" +
+    "- Write ALL styling in self-contained semantic CSS inside styles.css (NEVER emit Tailwind utility classes or external CDNs like cdn.tailwindcss.com, fonts.googleapis.com, or font-awesome). Use crisp system fonts (`system-ui, -apple-system, sans-serif`).\n" +
+    "- GRAPHICS & IMAGES: Whenever public image URLs are provided in the prompt, render them in <img> elements with crisp aspect ratios; ALWAYS pair or supplement visual cards, heroes, avatars, logos, charts, and album/product art with rich custom multi-layer inline <svg> vector illustrations and crisp inline <svg> UI icons so nothing ever looks like bare text boxes.\n" +
+    "- MOTION & ANIMATION: Include smooth CSS @keyframes (staggered card reveals, floating/pulse indicators, animated equalizer/progress/chart bars, drawer slide-ins, hover elevation transitions) and interactive JS state animations.\n" +
+    "- REAL WORKING FUNCTIONALITY: Wire ALL navigation tabs/views (data-view or #section-id — NEVER dead href=\"/about\" or external links), search & category filters, add/edit/delete CRUD, modals/drawers, shopping cart/checkout math (for commerce/delivery), Web Audio synth tones + scrubber (for media players), live SVG charts (for dashboards), and localStorage persistence.\n" +
+    "- Aim for rich completeness (roughly 120-230 lines each for index.html, styles.css, and app.js) so the full clone completes cleanly inside 8192 output tokens ending with `===END===`.\n" +
+    "- NEVER use window.prompt(), alert(), or confirm() — always use inline forms or HTML modals/drawers, and pre-populate realistic sample items on initial load.\n" +
     "Reply ONLY using this exact delimiter format (no markdown code fences around the output):\n" +
     "===SUMMARY===\nOne short sentence describing what was built\n" +
     "===FILE:index.html===\nComplete valid HTML5 document\n" +
-    "===FILE:styles.css===\nComplete modern responsive CSS\n" +
+    "===FILE:styles.css===\nComplete modern responsive CSS with @keyframes motion\n" +
     "===FILE:app.js===\nComplete interactive vanilla JS\n" +
     "===END===\n" +
-    "Keep paths relative without '..' and keep total code concise, complete, and production-ready.";
+    "Keep paths relative without '..' and ensure all JS parses with zero syntax errors.";
 
   const primary = getActiveGeminiModel();
   const now = Date.now();
@@ -1150,11 +1225,27 @@ export function buildWebsiteClonePrompt(
     .map((f) => `Inputs: [${f.inputs.join(", ")}], Submit: "${f.submitLabel}"`)
     .join("; ");
 
+  const imageList = bp.images
+    .slice(0, 6)
+    .map((img) => `${img.role}: ${img.url} (alt="${img.alt}")`)
+    .join("\n");
+
+  const svgList = bp.inlineSvgs.slice(0, 3).join("\n");
+
   return [
-    `Clone the visual design, layout structure, color scheme, and interactive behavior of the website ${bp.sourceUrl} into a clean standalone website.`,
+    `Clone the complete visual design, layout architecture, brand graphics, images, CSS motion/animations, and interactive working functionality of ${bp.sourceUrl} into a standalone high-fidelity web replica.`,
     `Title: ${bp.title}`,
     `Description: ${bp.description}`,
     `Theme Palette: background=${bp.theme.backgroundColor}, surface=${bp.theme.surfaceColor}, text=${bp.theme.textColor}, accent=${bp.theme.accentColor}, darkMode=${bp.theme.isDark}`,
+    `Design Tokens: font=${bp.designTokens.fontFamily}, radius=${bp.designTokens.borderRadius}, archetype=${bp.designTokens.layoutArchetype}, hasAnimations=${bp.designTokens.hasAnimations}`,
+    `Interactive Widgets Detected: ${bp.widgets.join(", ") || "navigation, search, forms, modals"}`,
+    bp.heroImage ? `Hero Image URL: ${bp.heroImage}` : "",
+    bp.logoUrl ? `Brand Logo URL: ${bp.logoUrl}` : "",
+    imageList ? `Extracted Image Assets:\n${imageList}` : "",
+    svgList ? `Extracted Inline SVG Brand Graphics (reuse or refine cleanly):\n${svgList}` : "",
+    bp.designTokens.keyframesSnippet
+      ? `Original Keyframe Motion Cues:\n${bp.designTokens.keyframesSnippet}`
+      : "",
     `Nav Links: ${bp.links.join(", ") || "Home, Features, Pricing, Contact"}`,
     `Primary Buttons: ${bp.buttons.join(", ") || "Get Started"}`,
     formText ? `Forms: ${formText}` : "",
@@ -1165,7 +1256,7 @@ export function buildWebsiteClonePrompt(
     customInstruction?.trim()
       ? `User Customization Request: ${customInstruction.trim()}`
       : "",
-    "Requirements: Recreate the layout and style closely. Convert EVERY navigation link from the original site (such as About, Menu, Features, Pricing, Contact) into working in-page anchors (#section-id) or interactive JS tabs/views with full content populated for every nav item — NEVER use broken href=\"/about\" or external URLs. Wire all navigation, search/filter controls, tabs, buttons, and forms with complete working vanilla JavaScript, avoid broken relative asset URLs, and do not hardcode any API secrets.",
+    "Requirements: Replicate the target site's exact feel: (1) Keep or recreate its visual branding, hero media/<img> URLs + custom inline <svg> illustrations/icons, (2) Include smooth CSS @keyframes entrance motion, hover transitions, and animated drawers/modals, (3) Convert EVERY navigation link into working #section-id anchors or JS data-view tabs with full realistic content, and (4) Wire search/filters, forms, carts/players/charts, and interactive detail modals in app.js with zero broken links or secrets.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -1179,13 +1270,16 @@ export async function cloneWebsiteWithAi(
   bp: ExtractedPageBlueprint,
   customInstruction?: string,
 ): Promise<GenerationResult> {
-  const baselineFiles = buildClonedFilesFromBlueprint(bp);
+  const isSyntheticShell = bp.sections.length === 0 && !bp.heroImage;
+  const baselineFiles = isSyntheticShell
+    ? runLocalBuilderEngine(`${bp.title} ${bp.sourceUrl}`, []).files
+    : buildClonedFilesFromBlueprint(bp);
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return {
       files: baselineFiles,
-      summary: `Cloned interface & interactive layout from ${new URL(bp.sourceUrl).hostname}`,
-      modelName: "cloner-blueprint-v2",
+      summary: `Cloned interface, graphics & interactive layout from ${new URL(bp.sourceUrl).hostname}`,
+      modelName: "cloner-blueprint-v3",
       mode: "local_engine",
       inputTokens: 0,
       outputTokens: 0,
@@ -1201,16 +1295,16 @@ export async function cloneWebsiteWithAi(
       return aiResult;
     }
   } catch {
-    // Fall back deterministically to the rich blueprint clone below
+    // Fall back deterministically to the rich blueprint/archetype clone below
   }
 
   return {
     files: baselineFiles,
-    summary: `Cloned interface & working layout from ${new URL(bp.sourceUrl).hostname}`,
-    modelName: "cloner-blueprint-v2",
+    summary: `Cloned interface, graphics & motion from ${new URL(bp.sourceUrl).hostname}`,
+    modelName: "cloner-blueprint-v3",
     mode: "local_engine",
     inputTokens: Math.ceil(clonePrompt.length / 4),
-    outputTokens: 250,
+    outputTokens: 320,
     creditsCharged: 5,
   };
 }
@@ -1225,7 +1319,7 @@ export async function cloneAppWithAi(
   const fullPrompt = [
     appNameOrPrompt.trim(),
     customInstruction?.trim() ? `Extra requirements: ${customInstruction.trim()}` : "",
-    "Build a complete, genuinely interactive web application UI (working state updates, search/filters, modals/drawers, add/edit/delete actions, and localStorage persistence).",
+    "Build a complete, high-fidelity interactive web application clone including rich inline <svg> graphics/icons/charts/artwork, smooth CSS @keyframes motion and hover/drawer animations, realistic pre-populated data, working search/filters, modals/drawers, CRUD/cart/audio/chart controls, and localStorage persistence.",
   ]
     .filter(Boolean)
     .join("\n");

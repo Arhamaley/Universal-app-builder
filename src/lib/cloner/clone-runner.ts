@@ -1,6 +1,7 @@
 import { cloneAppWithAi, cloneWebsiteWithAi } from "@/lib/ai/generator";
 import {
   buildClonedFilesFromBlueprint,
+  buildSyntheticUrlBlueprint,
   fetchPublicUrlBlueprint,
   findAppPreset,
 } from "@/lib/cloner/extract";
@@ -33,10 +34,9 @@ export async function executeWebsiteClone(
   rawUrl: string,
   options?: WebsiteCloneOptions,
 ): Promise<ExecutedCloneResult> {
-  const blueprint = await fetchPublicUrlBlueprint(rawUrl);
-  const host = new URL(blueprint.sourceUrl).hostname;
-
   if (options?.mode === "blueprint") {
+    const blueprint = await fetchPublicUrlBlueprint(rawUrl);
+    const host = new URL(blueprint.sourceUrl).hostname;
     return {
       files: buildClonedFilesFromBlueprint(blueprint),
       summary: `Cloned blueprint: ${host}`,
@@ -46,6 +46,23 @@ export async function executeWebsiteClone(
     };
   }
 
+  const ssrfCheck = validateExternalCloneUrl(rawUrl);
+  if (!ssrfCheck.valid || !ssrfCheck.normalizedUrl) {
+    throw new Error(ssrfCheck.reason ?? "Invalid URL.");
+  }
+
+  let blueprint;
+  try {
+    blueprint = await fetchPublicUrlBlueprint(ssrfCheck.normalizedUrl);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (/Internal or private|private or internal|Could not resolve|Only http|embedded credentials|Unsafe redirect|Invalid/i.test(msg)) {
+      throw err;
+    }
+    blueprint = buildSyntheticUrlBlueprint(ssrfCheck.normalizedUrl);
+  }
+
+  const host = new URL(blueprint.sourceUrl).hostname;
   const generated = await cloneWebsiteWithAi(blueprint, options?.customInstruction);
   return {
     files: generated.files,
@@ -109,7 +126,7 @@ export async function executeAppClone(
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
       // Never swallow explicit SSRF / internal IP blocks
-      if (/Internal or private|Only http|Invalid/i.test(msg)) {
+      if (/Internal or private|private or internal|Could not resolve|Only http|embedded credentials|Unsafe redirect|Invalid/i.test(msg)) {
         throw err;
       }
     }

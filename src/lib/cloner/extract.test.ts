@@ -74,6 +74,46 @@ describe("URL layout cloner", () => {
     expect(findAppPreset("trello.com")?.id).toBe("trello");
   });
 
+  it("extracts images, sanitized inline SVGs, motion tokens, and interactive widgets", () => {
+    const html = `<!DOCTYPE html>
+    <html>
+      <head>
+        <title>Aura Bistro</title>
+        <meta property="og:image" content="/images/hero-dish.jpg" />
+        <style>
+          @keyframes floatIn { from { opacity: 0; } to { opacity: 1; } }
+          body { font-family: Inter, sans-serif; border-radius: 28px; }
+        </style>
+      </head>
+      <body>
+        <header>
+          <img class="logo" src="/brand-logo.png" alt="Aura Logo" />
+          <svg viewBox="0 0 24 24"><script>alert(1)</script><circle cx="12" cy="12" r="10"/></svg>
+        </header>
+        <section>
+          <h2>Chef Specials</h2>
+          <img src="https://cdn.example.com/pasta.jpg" alt="Truffle Pasta" width="400" height="300" />
+          <p>Handmade pasta and wood-fired plates delivered warm with live tracking.</p>
+          <button>Order Now</button>
+        </section>
+      </body>
+    </html>`;
+
+    const bp = extractBlueprintFromHtml("https://aura.example.com", html);
+    expect(bp.heroImage).toBe("https://aura.example.com/images/hero-dish.jpg");
+    expect(bp.logoUrl).toBe("https://aura.example.com/brand-logo.png");
+    expect(bp.images.some((i) => i.url === "https://cdn.example.com/pasta.jpg")).toBe(true);
+    expect(bp.inlineSvgs).toHaveLength(1);
+    expect(bp.inlineSvgs[0]).not.toContain("<script>");
+    expect(bp.designTokens.hasAnimations).toBe(true);
+    expect(bp.designTokens.layoutArchetype).toBe("storefront");
+
+    const files = buildClonedFilesFromBlueprint(bp);
+    expect(files[0]?.content).toContain("https://aura.example.com/images/hero-dish.jpg");
+    expect(files[0]?.content).toContain('id="detail-modal"');
+    expect(files[1]?.content).toContain("@keyframes fadeSlideUp");
+  });
+
   it("blocks private/SSRF URLs before making any network request", async () => {
     await expect(clonePublicUrlToFiles("http://127.0.0.1:8080")).rejects.toThrow(
       /Internal or private/,

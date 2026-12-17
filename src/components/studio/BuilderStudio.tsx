@@ -1075,7 +1075,7 @@ export function BuilderStudio() {
                         onChange={(e) => setCloneUrlMode(e.target.value as "ai" | "blueprint")}
                         className="rounded-md bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2 py-1 text-[11px] text-slate-700 dark:text-zinc-300"
                       >
-                        <option value="ai">{isPro ? "AI Full Replica" : "AI Full Replica (Pro)"}</option>
+                        <option value="ai">{isPro ? "AI Full Replica (Motion, Graphics & Logic)" : "AI Full Replica (Pro)"}</option>
                         <option value="blueprint">Fast Structure (Free)</option>
                       </select>
                       <button
@@ -1126,7 +1126,7 @@ export function BuilderStudio() {
                         type="text"
                         value={cloneAppTweaks}
                         onChange={(e) => setCloneAppTweaks(e.target.value)}
-                        placeholder="Optional features (e.g. dark mode, search filter)..."
+                        placeholder="Optional edits (e.g. animations, charts, custom cart)..."
                         className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
                       />
                       <button

@@ -53,6 +53,25 @@ const SANDBOX_STORAGE_SHIM = `<script>
 })();
 </script>`;
 
+const SANDBOX_IMAGE_RESILIENCE = `<script>
+(function () {
+  window.addEventListener("error", function (e) {
+    var img = e.target;
+    if (!img || img.tagName !== "IMG" || img.dataset.uabFallbackApplied) return;
+    img.dataset.uabFallbackApplied = "1";
+    var label = (img.getAttribute("alt") || "Visual Preview").slice(0, 28).replace(/[<>&"]/g, "");
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220">' +
+      '<rect width="400" height="220" rx="12" fill="#18181b"/>' +
+      '<rect x="18" y="18" width="364" height="184" rx="10" fill="#27272a"/>' +
+      '<circle cx="110" cy="110" r="34" fill="#6366f1" fill-opacity="0.25"/>' +
+      '<circle cx="110" cy="110" r="18" fill="#6366f1"/>' +
+      '<text x="165" y="116" fill="#e4e4e7" font-family="system-ui,sans-serif" font-size="16" font-weight="600">' + label + '</text>' +
+      '</svg>';
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }, true);
+})();
+</script>`;
+
 function extractBodyInnerHtml(html: string): string {
   const match = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
   return (match?.[1] ?? html)
@@ -296,7 +315,7 @@ export function buildSandboxedPreviewHtml(files: readonly ProjectFile[]): string
     : "";
   const navGuardTag = buildSandboxNavigationGuard(files);
 
-  const headInjection = `${SANDBOX_STORAGE_SHIM}\n${safeStyleTag}`;
+  const headInjection = `${SANDBOX_STORAGE_SHIM}\n${SANDBOX_IMAGE_RESILIENCE}\n${safeStyleTag}`;
 
   if (/<\/head>/i.test(baseHtml) && /<\/body>/i.test(baseHtml)) {
     return baseHtml

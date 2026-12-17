@@ -157,6 +157,17 @@ describe("generateProjectFiles (local builder engine and Gemini fallback)", () =
       const appCloneResult = await cloneAppWithAi("Clone Trello Kanban board app");
       expect(appCloneResult.files.length).toBeGreaterThanOrEqual(3);
       expect(appCloneResult.files[0]?.content).toContain("<html");
+
+      const foodClone = await cloneAppWithAi("Clone foodpanda delivery website");
+      expect(foodClone.files[0]?.content).toContain("cart-drawer");
+      expect(foodClone.files[1]?.content).toContain("@keyframes");
+
+      const spotifyClone = await cloneAppWithAi("Clone Spotify Music Player");
+      expect(spotifyClone.files[0]?.content).toContain("eq-bars");
+      expect(spotifyClone.files[2]?.content).toContain("AudioContext");
+
+      const stripeClone = await cloneAppWithAi("Clone Stripe Billing & CRM");
+      expect(stripeClone.files[0]?.content).toContain("rev-chart");
     } finally {
       globalThis.fetch = previousFetch;
       if (previousKey === undefined) {
