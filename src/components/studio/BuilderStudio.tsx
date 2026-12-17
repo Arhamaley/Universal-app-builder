@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  AlertTriangle,
   AppWindow,
   ArrowLeft,
   Code2,
@@ -33,8 +32,8 @@ import { AnimatedBackdrop } from "@/components/theme/AnimatedBackdrop";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { formatPaymentSummary } from "@/lib/billing/payment";
 import { isProPlanTier } from "@/lib/billing/plans";
-import { APP_CLONE_PRESETS, findAppPreset } from "@/lib/cloner/presets";
-import { buildSandboxedPreviewHtml, scanFilesForSecrets } from "@/lib/preview/bundler";
+import { findAppPreset } from "@/lib/cloner/presets";
+import { buildSandboxedPreviewHtml } from "@/lib/preview/bundler";
 import { STARTER_TEMPLATES } from "@/lib/templates/catalog";
 import { cn } from "@/lib/utils";
 import type { ProjectFile } from "@/lib/validation/project";
@@ -70,24 +69,6 @@ function normalizeHttpUrl(raw: string): string {
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
 }
-
-const WEBSITE_STARTERS = [
-  "Architecture firm portfolio website with project gallery & booking form",
-  "Modern restaurant site with interactive menu, cart & table reservation",
-  "SaaS product launch landing page with pricing toggle & FAQ accordion",
-];
-
-const APP_STARTERS = [
-  "Interactive personal budget & expense tracker with categories and charts",
-  "Kanban project board app with status columns, search & card creation",
-  "Habit & focus timer app with daily streaks, tasks & statistics",
-];
-
-const POLISH_SHORTCUTS = [
-  "Make the layout cleaner and mobile-responsive",
-  "Make all buttons, forms, search filters, and tabs interactive",
-  "Refine colors, spacing, and typography contrast",
-];
 
 function deriveProjectTitle(prompt: string, kind: "app" | "website"): string {
   const words = prompt
@@ -142,7 +123,7 @@ export function BuilderStudio() {
   const [cloneUrlTweaks, setCloneUrlTweaks] = useState<string>("");
   const [cloneUrlMode, setCloneUrlMode] = useState<"ai" | "blueprint">("ai");
 
-  const [cloneAppTarget, setCloneAppTarget] = useState<string>(APP_CLONE_PRESETS[0].name);
+  const [cloneAppTarget, setCloneAppTarget] = useState<string>("");
   const [cloneAppTweaks, setCloneAppTweaks] = useState<string>("");
   const [cloneAppUrl, setCloneAppUrl] = useState<string>("");
   const [cloneAppUrlTweaks, setCloneAppUrlTweaks] = useState<string>("");
@@ -157,7 +138,6 @@ export function BuilderStudio() {
 
   const [notice, setNotice] = useState<{ type: "ok" | "error"; text: string } | null>(null);
   const [busyMode, setBusyMode] = useState<"ai" | "clone_url" | "clone_app" | "clone_app_url" | null>(null);
-  const [lastDurationSec, setLastDurationSec] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   useEffect(() => {
@@ -297,7 +277,6 @@ export function BuilderStudio() {
         return;
       }
 
-      const startedAt = Date.now();
       setBusyMode("ai");
       setElapsedSec(0);
       setNotice(null);
@@ -342,11 +321,10 @@ export function BuilderStudio() {
           return;
         }
         if (typeof data.creditBalance === "number") setCreditBalance(data.creditBalance);
-        setLastDurationSec(((Date.now() - startedAt) / 1000).toFixed(1));
         setPromptInput("");
         applyUpdatedProject(
           data.project,
-          `Built v${data.aiRun?.resultingVersion ?? data.project.activeVersionNumber} (${data.aiRun?.modelName ?? "AI"})`,
+          `Built v${data.aiRun?.resultingVersion ?? data.project.activeVersionNumber}`,
         );
         if (!targetProjectId) {
           router.replace(`/studio?project=${data.project.id}`);
@@ -404,7 +382,6 @@ export function BuilderStudio() {
     () => buildSandboxedPreviewHtml(draftFiles),
     [draftFiles],
   );
-  const secretFindings = useMemo(() => scanFilesForSecrets(draftFiles), [draftFiles]);
 
   function handleFileEdit(nextContent: string) {
     if (!selectedFile) return;
@@ -539,7 +516,6 @@ export function BuilderStudio() {
       return;
     }
 
-    const startedAt = Date.now();
     setBusyMode("clone_url");
     setElapsedSec(0);
     setNotice(null);
@@ -582,7 +558,6 @@ export function BuilderStudio() {
         setNotice({ type: "error", text: data.error ?? "Website clone failed." });
       } else {
         if (typeof data.creditBalance === "number") setCreditBalance(data.creditBalance);
-        setLastDurationSec(((Date.now() - startedAt) / 1000).toFixed(1));
         applyUpdatedProject(
           data.project,
           `Cloned website: ${data.sourceTitle ?? normalized}`,
@@ -603,7 +578,6 @@ export function BuilderStudio() {
     rawTweaks: string,
     mode: "clone_app" | "clone_app_url",
   ) {
-    const startedAt = Date.now();
     setBusyMode(mode);
     setElapsedSec(0);
     setNotice(null);
@@ -647,7 +621,6 @@ export function BuilderStudio() {
         setNotice({ type: "error", text: data.error ?? "App clone failed." });
       } else {
         if (typeof data.creditBalance === "number") setCreditBalance(data.creditBalance);
-        setLastDurationSec(((Date.now() - startedAt) / 1000).toFixed(1));
         applyUpdatedProject(
           data.project,
           `Cloned app: ${data.sourceTitle ?? rawTarget}`,
@@ -667,7 +640,7 @@ export function BuilderStudio() {
     e.preventDefault();
     const cleaned = cloneAppTarget.trim();
     if (cleaned.length < 2) {
-      setNotice({ type: "error", text: "Enter an app name or choose a preset." });
+      setNotice({ type: "error", text: "Enter an app name or description." });
       return;
     }
     await runAppCloneRequest(cleaned, cloneAppTweaks, "clone_app");
@@ -689,7 +662,6 @@ export function BuilderStudio() {
 
   const isPro = isProPlanTier(planTier);
 
-  const starterPrompts = targetKind === "app" ? APP_STARTERS : WEBSITE_STARTERS;
   const activeBuildStep = elapsedSec < 2 ? 0 : elapsedSec < 5 ? 1 : 2;
   const busyLabel =
     busyMode === "clone_url"
@@ -856,16 +828,6 @@ export function BuilderStudio() {
         </div>
       </header>
 
-      {secretFindings.length > 0 && (
-        <div className="bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 px-4 py-1.5 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-          <span>
-            Secret detected in <code className="font-mono">{secretFindings[0].path}</code> — remove
-            before exporting.
-          </span>
-        </div>
-      )}
-
       {/* Clean 2-Pane Studio */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         {/* Left Control Sidebar */}
@@ -1023,23 +985,6 @@ export function BuilderStudio() {
                     </div>
                   </div>
                 </form>
-
-                <div className="space-y-1.5 pt-3 border-t border-slate-100 dark:border-zinc-900">
-                  <div className="text-[11px] text-slate-400 dark:text-zinc-500 font-medium">
-                    {project ? "Quick improvements" : "Try a starter prompt"}
-                  </div>
-                  {(project ? POLISH_SHORTCUTS : starterPrompts).map((tip) => (
-                    <button
-                      key={tip}
-                      type="button"
-                      disabled={busyMode !== null}
-                      onClick={() => setPromptInput(tip)}
-                      className="w-full text-left text-[11px] px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 cursor-pointer transition hover:border-slate-300 dark:hover:border-zinc-700"
-                    >
-                      {tip}
-                    </button>
-                  ))}
-                </div>
               </div>
             )}
 
@@ -1096,37 +1041,20 @@ export function BuilderStudio() {
                     >
                       <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                         <AppWindow className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                        Clone App by Preset or Name
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {APP_CLONE_PRESETS.map((preset) => (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => setCloneAppTarget(preset.name)}
-                            className={cn(
-                              "text-[10px] px-2.5 py-1 rounded-md border cursor-pointer transition font-medium",
-                              cloneAppTarget.toLowerCase() === preset.name.toLowerCase()
-                                ? "border-blue-600 bg-blue-600 text-white shadow-xs"
-                                : "border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700",
-                            )}
-                          >
-                            {preset.name}
-                          </button>
-                        ))}
+                        Clone App by Name
                       </div>
                       <input
                         type="text"
                         value={cloneAppTarget}
                         onChange={(e) => setCloneAppTarget(e.target.value)}
-                        placeholder="App name (e.g. Trello, Notion, Spotify)"
+                        placeholder="Enter app name or prompt..."
                         className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-2 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
                       />
                       <input
                         type="text"
                         value={cloneAppTweaks}
                         onChange={(e) => setCloneAppTweaks(e.target.value)}
-                        placeholder="Optional edits (e.g. animations, charts, custom cart)..."
+                        placeholder="Optional instructions..."
                         className="w-full rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
                       />
                       <button
@@ -1375,22 +1303,11 @@ export function BuilderStudio() {
                     </div>
                     <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
                       {targetKind === "app"
-                        ? "Write an app prompt on the left or switch to Clone to replicate Spotify, Notion, Trello, or any app."
-                        : "Write a website prompt on the left or switch to Clone to paste a live URL."}
+                        ? "Describe an app on the left or switch to Clone to replicate an existing app."
+                        : "Describe a website on the left or switch to Clone to paste a live URL."}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSidebarTab("ai");
-                        setPromptInput(starterPrompts[0]);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 text-xs font-semibold cursor-pointer transition"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      Load Starter Prompt
-                    </button>
                     <button
                       type="button"
                       onClick={() => setSidebarTab("clone")}
@@ -1419,13 +1336,12 @@ export function BuilderStudio() {
                       <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                     </div>
-                    <div className="flex-1 max-w-md mx-auto rounded-lg border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1 text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate text-center inline-flex items-center justify-center gap-1.5">
-                      <Lock className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span className="truncate">preview://{project?.slug ?? targetKind}</span>
+                    <div className="flex-1 max-w-md mx-auto rounded-lg border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate text-center">
+                      {project?.name ?? (targetKind === "app" ? "App Preview" : "Website Preview")}
                     </div>
                     <div className="inline-flex items-center gap-1.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-full shrink-0">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      {lastDurationSec ? `Ready · ${lastDurationSec}s` : "Live"}
+                      Live
                     </div>
                   </div>
                   <iframe

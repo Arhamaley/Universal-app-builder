@@ -354,18 +354,24 @@ export function BillingClient() {
 
           <div className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-5 space-y-3">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-              Payment Receipts &amp; Activity Log
+              Payment Receipts
             </h2>
             <div className="space-y-1.5 max-h-72 overflow-y-auto">
-              {(data?.auditLogs ?? []).map((log) => (
-                <div
-                  key={log.id}
-                  className="text-xs py-2 border-b border-slate-100 dark:border-zinc-800 last:border-0"
-                >
-                  <span className="font-mono text-blue-700 dark:text-blue-400 block">{log.action}</span>
-                  <span className="text-slate-600 dark:text-zinc-400">{log.summary}</span>
-                </div>
-              ))}
+              {(data?.auditLogs ?? [])
+                .filter((log) => log.action.startsWith("billing."))
+                .map((log) => (
+                  <div
+                    key={log.id}
+                    className="text-xs py-2 border-b border-slate-100 dark:border-zinc-800 last:border-0"
+                  >
+                    <span className="text-slate-700 dark:text-zinc-300">{log.summary}</span>
+                  </div>
+                ))}
+              {(data?.auditLogs ?? []).filter((log) => log.action.startsWith("billing.")).length === 0 && (
+                <p className="text-xs text-slate-500 dark:text-zinc-400 py-2">
+                  No payment receipts recorded yet.
+                </p>
+              )}
             </div>
           </div>
         </section>

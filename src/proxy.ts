@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/session";
 import { isSameOriginRequest } from "@/lib/security/csrf";
 
-const PROTECTED_PREFIXES = ["/studio", "/billing", "/team", "/security"];
+const PROTECTED_PREFIXES = ["/studio", "/billing", "/team", "/security", "/admin"];
 
 const SAAS_CSP = [
   "default-src 'self'",

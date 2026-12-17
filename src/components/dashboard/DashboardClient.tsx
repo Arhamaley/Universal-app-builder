@@ -125,20 +125,8 @@ export function DashboardClient() {
                 </span>
               </div>
               <p className="mt-2.5 text-xs text-slate-500 dark:text-zinc-400 leading-relaxed max-w-[230px]">
-                SaaS dashboards, productivity tools, AI utilities &amp; app clones
+                Build interactive apps or clone existing ones cleanly
               </p>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-medium text-slate-500 dark:text-zinc-400">
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800">
-                  Interactive UI
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800">
-                  App Presets
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800">
-                  ZIP Export
-                </span>
-              </div>
 
               <div className="mt-6 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950 px-5 py-2.5 text-xs font-semibold transition-all duration-300 group-hover:bg-blue-600 group-hover:text-white dark:group-hover:bg-blue-500 dark:group-hover:text-white">
                 <span>{navigatingTo === "app" ? "Opening Studio..." : "Open App Studio"}</span>
@@ -170,18 +158,6 @@ export function DashboardClient() {
               <p className="mt-2.5 text-xs text-slate-500 dark:text-zinc-400 leading-relaxed max-w-[230px]">
                 Paste any live website URL to clone or generate responsive sites
               </p>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-medium text-slate-500 dark:text-zinc-400">
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800">
-                  URL Cloner
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800">
-                  Multi-Section
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800">
-                  Live Preview
-                </span>
-              </div>
 
               <div className="mt-6 w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950 px-5 py-2.5 text-xs font-semibold transition-all duration-300 group-hover:bg-emerald-600 group-hover:text-white dark:group-hover:bg-emerald-500 dark:group-hover:text-white">
                 <span>{navigatingTo === "website" ? "Opening Studio..." : "Open Website Studio"}</span>

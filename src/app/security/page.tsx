@@ -1,5 +1,5 @@
-import { SecurityClient } from "@/components/security/SecurityClient";
+import { redirect } from "next/navigation";
 
-export default function SecurityPage() {
-  return <SecurityClient />;
+export default function SecurityRedirectPage() {
+  redirect("/admin");
 }

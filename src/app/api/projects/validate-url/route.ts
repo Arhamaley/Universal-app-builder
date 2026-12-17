@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { isAdminAuthorized } from "@/lib/auth/admin";
 import { getActiveSession } from "@/lib/auth/request-context";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { validateExternalCloneUrl } from "@/lib/security/ssrf";
@@ -12,6 +13,9 @@ export async function POST(request: Request) {
   const session = await getActiveSession();
   if (!session) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+  if (!(await isAdminAuthorized(session))) {
+    return NextResponse.json({ error: "Admin authorization required." }, { status: 403 });
   }
 
   const rate = checkRateLimit(

@@ -7,7 +7,7 @@ import { isProPlanTier } from "@/lib/billing/plans";
 import { cn } from "@/lib/utils";
 
 interface TopNavProps {
-  activePath: "/" | "/billing" | "/security";
+  activePath: "/" | "/billing";
   creditBalance?: number;
   planTier?: string;
   userName?: string;
@@ -15,10 +15,9 @@ interface TopNavProps {
   onSignOut?: () => void;
 }
 
-const NAV_ITEMS: readonly { href: "/" | "/billing" | "/security"; label: string }[] = [
+const NAV_ITEMS: readonly { href: "/" | "/billing"; label: string }[] = [
   { href: "/", label: "Create" },
   { href: "/billing", label: "Credits" },
-  { href: "/security", label: "Security" },
 ];
 
 export function TopNav({
