@@ -140,11 +140,11 @@ export function LoginClient() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 flex flex-col items-center justify-center p-6">
+    <div className="relative min-h-screen overflow-hidden bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 flex flex-col items-center justify-center p-4 sm:p-6">
       <AnimatedBackdrop />
       <div className="relative z-10 w-full max-w-md space-y-5 animate-enter-up">
-        <div className="flex items-center justify-between">
-          <Link href={currentSession ? "/" : "/login"} className="flex items-center gap-2.5 group">
+        <div className="flex items-center justify-between gap-2">
+          <Link href={currentSession ? "/" : "/login"} className="flex items-center gap-2 sm:gap-2.5 min-w-0 group">
             <div className="w-9 h-9 rounded-xl bg-slate-900 dark:bg-zinc-100 flex items-center justify-center transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3 shadow-xs">
               <Layers className="w-4 h-4 text-white dark:text-zinc-950" />
             </div>
@@ -173,7 +173,7 @@ export function LoginClient() {
 
         {/* Active Session Banner */}
         {currentSession && (
-          <div className="animate-enter-up rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 flex items-center justify-between gap-3 shadow-xs">
+          <div className="animate-enter-up rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
             <div className="min-w-0">
               <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5" />

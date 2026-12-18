@@ -208,7 +208,7 @@ export function PaymentCheckoutModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div
         role="dialog"
         aria-modal="true"
@@ -217,7 +217,7 @@ export function PaymentCheckoutModal({
       >
         <div className="h-1 w-full bg-blue-600 dark:bg-blue-500" />
 
-        <div className="p-6 space-y-5">
+        <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
           {/* Header */}
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
@@ -282,8 +282,8 @@ export function PaymentCheckoutModal({
 
           {/* Payment Method Switcher */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 w-56">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 w-full sm:w-56">
                 <button
                   type="button"
                   onClick={() => {

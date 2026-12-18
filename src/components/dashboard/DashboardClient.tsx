@@ -83,8 +83,8 @@ export function DashboardClient() {
         />
       </div>
 
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-12">
-        <div className="w-full max-w-3xl space-y-9 text-center">
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-8 sm:py-12 pb-20 sm:pb-12">
+        <div className="w-full max-w-3xl space-y-7 sm:space-y-9 text-center">
           {/* Header */}
           <div className="animate-enter-up space-y-3.5">
             <div className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md px-4 py-1.5 text-xs font-medium text-slate-600 dark:text-zinc-300 shadow-xs">
@@ -109,11 +109,11 @@ export function DashboardClient() {
               onClick={() => handleSelectTarget("app")}
               disabled={navigatingTo !== null}
               aria-label="App - Clone or generate an interactive app"
-              className="group relative overflow-hidden rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-8 text-center shadow-lg transition-all duration-300 ease-out hover:-translate-y-2 hover:border-blue-600 dark:hover:border-blue-500 hover:shadow-2xl active:scale-[0.98] cursor-pointer disabled:opacity-70 flex flex-col items-center"
+              className="group relative overflow-hidden rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-6 sm:p-8 text-center shadow-lg transition-all duration-300 ease-out hover:-translate-y-2 hover:border-blue-600 dark:hover:border-blue-500 hover:shadow-2xl active:scale-[0.98] cursor-pointer disabled:opacity-70 flex flex-col items-center"
             >
               <div className="absolute top-0 inset-x-0 h-1 bg-blue-600 dark:bg-blue-500 opacity-85 group-hover:opacity-100 transition-opacity" />
-              <div className="relative mx-auto w-24 h-24 rounded-2xl bg-slate-100/90 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 ring-4 ring-slate-100/70 dark:ring-zinc-900 flex items-center justify-center mb-6 transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-blue-600 group-hover:border-blue-600 group-hover:ring-blue-100 dark:group-hover:bg-blue-600 dark:group-hover:border-blue-500 dark:group-hover:ring-blue-950/60 shadow-xs">
-                <Smartphone className="w-11 h-11 text-slate-800 dark:text-zinc-100 transition-colors duration-300 group-hover:text-white" />
+              <div className="relative mx-auto w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-slate-100/90 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 ring-4 ring-slate-100/70 dark:ring-zinc-900 flex items-center justify-center mb-5 sm:mb-6 transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-blue-600 group-hover:border-blue-600 group-hover:ring-blue-100 dark:group-hover:bg-blue-600 dark:group-hover:border-blue-500 dark:group-hover:ring-blue-950/60 shadow-xs">
+                <Smartphone className="w-9 h-9 sm:w-11 sm:h-11 text-slate-800 dark:text-zinc-100 transition-colors duration-300 group-hover:text-white" />
               </div>
 
               <div className="flex items-center justify-center gap-2">
@@ -140,11 +140,11 @@ export function DashboardClient() {
               onClick={() => handleSelectTarget("website")}
               disabled={navigatingTo !== null}
               aria-label="Website - Clone a live URL or generate a website"
-              className="group relative overflow-hidden rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-8 text-center shadow-lg transition-all duration-300 ease-out hover:-translate-y-2 hover:border-emerald-600 dark:hover:border-emerald-500 hover:shadow-2xl active:scale-[0.98] cursor-pointer disabled:opacity-70 flex flex-col items-center"
+              className="group relative overflow-hidden rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-6 sm:p-8 text-center shadow-lg transition-all duration-300 ease-out hover:-translate-y-2 hover:border-emerald-600 dark:hover:border-emerald-500 hover:shadow-2xl active:scale-[0.98] cursor-pointer disabled:opacity-70 flex flex-col items-center"
             >
               <div className="absolute top-0 inset-x-0 h-1 bg-emerald-600 dark:bg-emerald-500 opacity-85 group-hover:opacity-100 transition-opacity" />
-              <div className="relative mx-auto w-24 h-24 rounded-2xl bg-slate-100/90 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 ring-4 ring-slate-100/70 dark:ring-zinc-900 flex items-center justify-center mb-6 transition-all duration-300 ease-out group-hover:scale-110 group-hover:rotate-3 group-hover:bg-emerald-600 group-hover:border-emerald-600 group-hover:ring-emerald-100 dark:group-hover:bg-emerald-600 dark:group-hover:border-emerald-500 dark:group-hover:ring-emerald-950/60 shadow-xs">
-                <Globe className="w-11 h-11 text-slate-800 dark:text-zinc-100 transition-colors duration-300 group-hover:text-white" />
+              <div className="relative mx-auto w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-slate-100/90 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 ring-4 ring-slate-100/70 dark:ring-zinc-900 flex items-center justify-center mb-5 sm:mb-6 transition-all duration-300 ease-out group-hover:scale-110 group-hover:rotate-3 group-hover:bg-emerald-600 group-hover:border-emerald-600 group-hover:ring-emerald-100 dark:group-hover:bg-emerald-600 dark:group-hover:border-emerald-500 dark:group-hover:ring-emerald-950/60 shadow-xs">
+                <Globe className="w-9 h-9 sm:w-11 sm:h-11 text-slate-800 dark:text-zinc-100 transition-colors duration-300 group-hover:text-white" />
               </div>
 
               <div className="flex items-center justify-center gap-2">

@@ -174,37 +174,39 @@ export function AdminClient() {
     <div className="relative min-h-screen overflow-hidden bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
       <AnimatedBackdrop />
 
-      <header className="relative z-20 h-14 border-b border-slate-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="relative z-20 min-h-14 border-b border-slate-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md px-3 sm:px-6 py-2 sm:py-0 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 px-2 sm:px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-900 transition shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back to App
+            <span className="hidden sm:inline">Back to App</span>
+            <span className="sm:hidden">Back</span>
           </Link>
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-zinc-100">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            Admin Control Panel
+          <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-900 dark:text-zinc-100 truncate">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="truncate">Admin Control Panel</span>
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <ThemeToggle />
           {sessionState?.isAdmin && (
             <button
               type="button"
               onClick={handleLockAdmin}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-medium cursor-pointer transition"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-medium cursor-pointer transition"
             >
               <Lock className="w-3.5 h-3.5" />
-              Lock Admin
+              <span className="hidden sm:inline">Lock Admin</span>
+              <span className="sm:hidden">Lock</span>
             </button>
           )}
         </div>
       </header>
 
-      <main className="relative z-10 max-w-5xl mx-auto px-6 py-8 space-y-6">
+      <main className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {!sessionState ? (
           <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center text-xs text-slate-500 dark:text-zinc-400">
             Checking admin authorization...

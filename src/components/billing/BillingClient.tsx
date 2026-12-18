@@ -120,9 +120,9 @@ export function BillingClient() {
         />
       </div>
 
-      <main className="relative z-10 max-w-5xl mx-auto px-6 py-8 space-y-8 animate-enter-up">
+      <main className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8 animate-enter-up">
         {/* Top Status & Credit Banner */}
-        <section className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-sm">
+        <section className="rounded-2xl border border-slate-200/90 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5 shadow-sm">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 text-xs font-medium flex-wrap">
               <span
@@ -151,8 +151,8 @@ export function BillingClient() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full md:w-auto shrink-0">
+            <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 px-4 py-2.5 flex-1 sm:flex-initial">
               <div className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-zinc-500 font-semibold">
                 Credit Balance
               </div>

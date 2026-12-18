@@ -19,6 +19,7 @@ import {
   Link2,
   Loader2,
   Lock,
+  Menu,
   Plus,
   RotateCcw,
   RotateCw,
@@ -116,6 +117,8 @@ export function BuilderStudio() {
 
   const [sidebarTab, setSidebarTab] = useState<"ai" | "clone" | "versions">("ai");
   const [canvasTab, setCanvasTab] = useState<"preview" | "code">("preview");
+  const [mobilePane, setMobilePane] = useState<"controls" | "preview">("controls");
+  const [mobileActionsOpen, setMobileActionsOpen] = useState<boolean>(false);
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
 
   const [promptInput, setPromptInput] = useState<string>("");
@@ -281,6 +284,7 @@ export function BuilderStudio() {
       setElapsedSec(0);
       setNotice(null);
       setCanvasTab("preview");
+      setMobilePane("preview");
 
       try {
         let activeProjectId = targetProjectId;
@@ -520,6 +524,7 @@ export function BuilderStudio() {
     setElapsedSec(0);
     setNotice(null);
     setCanvasTab("preview");
+    setMobilePane("preview");
 
     try {
       const response = project
@@ -582,6 +587,7 @@ export function BuilderStudio() {
     setElapsedSec(0);
     setNotice(null);
     setCanvasTab("preview");
+    setMobilePane("preview");
 
     try {
       const matched = findAppPreset(rawTarget);
@@ -673,165 +679,316 @@ export function BuilderStudio() {
   return (
     <div className="flex flex-col min-h-screen lg:h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
       {/* Crisp Solid Studio Top Bar */}
-      <header className="h-14 border-b border-slate-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md px-4 flex items-center justify-between gap-3 shrink-0 z-20">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Switch Mode
-          </Link>
-          <span className="text-slate-300 dark:text-zinc-700">/</span>
-
-          {projectsList.length > 0 && project ? (
-            <select
-              aria-label="Select project"
-              value={project.id}
-              onChange={(e) => {
-                if (e.target.value === "__new__") {
-                  router.push(`/studio?type=${targetKind}`);
-                } else {
-                  router.push(`/studio?project=${e.target.value}`);
-                }
-              }}
-              className="max-w-[210px] rounded-lg bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 px-2.5 py-1 text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-blue-600"
+      <header className="border-b border-slate-200/80 dark:border-zinc-800/80 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md shrink-0 z-20">
+        <div className="h-14 px-3 sm:px-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
+            <Link
+              href="/"
+              title="Switch Mode"
+              className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 px-2 sm:px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-900 transition shrink-0"
             >
-              <option value="__new__">+ Start Fresh {targetKind === "app" ? "App" : "Website"}</option>
-              {projectsList.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-900 dark:text-zinc-100 truncate">
-              {targetKind === "app" ? (
-                <Smartphone className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-              ) : (
-                <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-              )}
-              {project?.name ?? (targetKind === "app" ? "New App Studio" : "New Website Studio")}
-            </span>
-          )}
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Switch Mode</span>
+            </Link>
+            <span className="hidden sm:inline text-slate-300 dark:text-zinc-700">/</span>
 
-          {project && (
-            <span className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 px-1.5 py-0.5 rounded">
-              v{project.activeVersionNumber}
-            </span>
-          )}
-        </div>
+            {projectsList.length > 0 && project ? (
+              <select
+                aria-label="Select project"
+                value={project.id}
+                onChange={(e) => {
+                  if (e.target.value === "__new__") {
+                    router.push(`/studio?type=${targetKind}`);
+                  } else {
+                    router.push(`/studio?project=${e.target.value}`);
+                  }
+                }}
+                className="min-w-0 max-w-[155px] sm:max-w-[210px] rounded-lg bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 px-2 sm:px-2.5 py-1 text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-blue-600 truncate"
+              >
+                <option value="__new__">+ Start Fresh {targetKind === "app" ? "App" : "Website"}</option>
+                {projectsList.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-900 dark:text-zinc-100 truncate">
+                {targetKind === "app" ? (
+                  <Smartphone className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                ) : (
+                  <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                )}
+                <span className="truncate">
+                  {project?.name ?? (targetKind === "app" ? "App Studio" : "Website Studio")}
+                </span>
+              </span>
+            )}
 
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
+            {project && (
+              <span className="text-[10px] sm:text-[11px] font-mono text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 px-1.5 py-0.5 rounded shrink-0">
+                v{project.activeVersionNumber}
+              </span>
+            )}
+          </div>
 
-          {isPro ? (
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <ThemeToggle />
+
             <Link
               href="/billing"
-              className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300"
+              className="inline-flex items-center gap-1 text-xs text-amber-800 dark:text-amber-300 px-2 sm:px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 font-medium"
             >
-              <Crown className="w-3 h-3" />
-              {planTier === "pro_6m" ? "PRO 6M" : "PRO"}
+              <Coins className="w-3 h-3 shrink-0" />
+              <span>{creditBalance ?? "..."}</span>
             </Link>
-          ) : (
+
+            <div className="hidden md:flex items-center gap-2">
+              {isPro ? (
+                <Link
+                  href="/billing"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300"
+                >
+                  <Crown className="w-3 h-3" />
+                  {planTier === "pro_6m" ? "PRO 6M" : "PRO"}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setProModalFeature("Pro Version")}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer transition"
+                >
+                  <Crown className="w-3 h-3 text-amber-500" />
+                  Go Pro · $10
+                </button>
+              )}
+
+              {project && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleToggleVisibility}
+                    className={cn(
+                      "inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer transition",
+                      project.visibility === "public"
+                        ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300"
+                        : "border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800",
+                    )}
+                  >
+                    {project.visibility === "public" ? (
+                      <Globe className="w-3 h-3" />
+                    ) : (
+                      <Lock className="w-3 h-3" />
+                    )}
+                    {project.visibility === "public" ? "Public" : "Private"}
+                  </button>
+
+                  {project.visibility === "public" && (
+                    <Link
+                      href={`/p/${project.id}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 px-1.5 font-medium"
+                    >
+                      Open
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  )}
+
+                  {isPro ? (
+                    <a
+                      href={`/api/projects/${project.id}/export`}
+                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-zinc-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-zinc-950 font-medium transition"
+                    >
+                      <Download className="w-3 h-3" />
+                      Export
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setProModalFeature("ZIP Source Code Export")}
+                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:border-blue-500 font-medium transition cursor-pointer"
+                    >
+                      <Lock className="w-3 h-3 text-amber-500" />
+                      Export
+                      <span className="text-[9px] uppercase font-bold px-1 py-0.5 rounded bg-blue-600 text-white">
+                        PRO
+                      </span>
+                    </button>
+                  )}
+
+                  {confirmDelete ? (
+                    <button
+                      type="button"
+                      onClick={handleDeleteProject}
+                      className="text-xs bg-rose-600 text-white px-2.5 py-1.5 rounded-lg cursor-pointer"
+                    >
+                      Confirm Delete
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      title="Delete project"
+                      className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
             <button
               type="button"
-              onClick={() => setProModalFeature("Pro Version")}
-              className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer transition"
+              onClick={() => setMobileActionsOpen((prev) => !prev)}
+              aria-label={mobileActionsOpen ? "Close studio menu" : "Open studio menu"}
+              aria-expanded={mobileActionsOpen}
+              className="md:hidden p-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 cursor-pointer"
             >
-              <Crown className="w-3 h-3 text-amber-500" />
-              Go Pro · $10
+              {mobileActionsOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
-          )}
+          </div>
+        </div>
 
-          <Link
-            href="/billing"
-            className="hidden sm:inline-flex items-center gap-1 text-xs text-amber-800 dark:text-amber-300 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 font-medium"
-          >
-            <Coins className="w-3 h-3" />
-            {creditBalance ?? "..."}
-          </Link>
-
-          {project && (
-            <>
+        {/* Clean Collapsible Mobile Project Actions Row */}
+        {mobileActionsOpen && (
+          <div className="md:hidden border-t border-slate-200/80 dark:border-zinc-800/80 bg-slate-50 dark:bg-zinc-900 px-3 py-2.5 flex flex-wrap items-center gap-2 text-xs">
+            {isPro ? (
+              <Link
+                href="/billing"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300"
+              >
+                <Crown className="w-3 h-3" />
+                {planTier === "pro_6m" ? "PRO 6M" : "PRO"}
+              </Link>
+            ) : (
               <button
                 type="button"
-                onClick={handleToggleVisibility}
-                className={cn(
-                  "inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer transition",
-                  project.visibility === "public"
-                    ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300"
-                    : "border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800",
-                )}
+                onClick={() => {
+                  setMobileActionsOpen(false);
+                  setProModalFeature("Pro Version");
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 cursor-pointer"
               >
-                {project.visibility === "public" ? (
-                  <Globe className="w-3 h-3" />
-                ) : (
-                  <Lock className="w-3 h-3" />
-                )}
-                {project.visibility === "public" ? "Public" : "Private"}
+                <Crown className="w-3 h-3 text-amber-500" />
+                Go Pro · $10
               </button>
+            )}
 
-              {project.visibility === "public" && (
-                <Link
-                  href={`/p/${project.id}`}
-                  target="_blank"
-                  className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 px-1.5 font-medium"
-                >
-                  Open
-                  <ExternalLink className="w-3 h-3" />
-                </Link>
-              )}
-
-              {isPro ? (
-                <a
-                  href={`/api/projects/${project.id}/export`}
-                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-zinc-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-zinc-950 font-medium transition"
-                >
-                  <Download className="w-3 h-3" />
-                  Export
-                </a>
-              ) : (
+            {project && (
+              <>
                 <button
                   type="button"
-                  onClick={() => setProModalFeature("ZIP Source Code Export")}
-                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:border-blue-500 font-medium transition cursor-pointer"
+                  onClick={handleToggleVisibility}
+                  className={cn(
+                    "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border cursor-pointer",
+                    project.visibility === "public"
+                      ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300"
+                      : "border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-700 dark:text-zinc-300",
+                  )}
                 >
-                  <Lock className="w-3 h-3 text-amber-500" />
-                  Export
-                  <span className="text-[9px] uppercase font-bold px-1 py-0.5 rounded bg-blue-600 text-white">
-                    PRO
-                  </span>
+                  {project.visibility === "public" ? (
+                    <Globe className="w-3 h-3" />
+                  ) : (
+                    <Lock className="w-3 h-3" />
+                  )}
+                  {project.visibility === "public" ? "Public" : "Private"}
                 </button>
-              )}
 
-              {confirmDelete ? (
-                <button
-                  type="button"
-                  onClick={handleDeleteProject}
-                  className="text-xs bg-rose-600 text-white px-2.5 py-1.5 rounded-lg cursor-pointer"
-                >
-                  Confirm Delete
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(true)}
-                  title="Delete project"
-                  className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </>
-          )}
+                {project.visibility === "public" && (
+                  <Link
+                    href={`/p/${project.id}`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-medium"
+                  >
+                    Open
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                )}
+
+                {isPro ? (
+                  <a
+                    href={`/api/projects/${project.id}/export`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950 font-medium"
+                  >
+                    <Download className="w-3 h-3" />
+                    Export
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileActionsOpen(false);
+                      setProModalFeature("ZIP Source Code Export");
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-700 dark:text-zinc-200 font-medium cursor-pointer"
+                  >
+                    <Lock className="w-3 h-3 text-amber-500" />
+                    Export (Pro)
+                  </button>
+                )}
+
+                {confirmDelete ? (
+                  <button
+                    type="button"
+                    onClick={handleDeleteProject}
+                    className="bg-rose-600 text-white px-2.5 py-1.5 rounded-lg cursor-pointer ml-auto"
+                  >
+                    Confirm Delete
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 cursor-pointer ml-auto"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    Delete
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Mobile / Tablet Pane Switcher */}
+        <div className="lg:hidden grid grid-cols-2 border-t border-slate-200/80 dark:border-zinc-800/80 bg-slate-50 dark:bg-zinc-900 p-1 gap-1">
+          <button
+            type="button"
+            onClick={() => setMobilePane("controls")}
+            className={cn(
+              "py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition",
+              mobilePane === "controls"
+                ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-xs"
+                : "text-slate-500 dark:text-zinc-400",
+            )}
+          >
+            Builder ({targetKind === "app" ? "App" : "Website"})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePane("preview")}
+            className={cn(
+              "py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition",
+              mobilePane === "preview"
+                ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-xs"
+                : "text-slate-500 dark:text-zinc-400",
+            )}
+          >
+            Preview &amp; Code
+          </button>
         </div>
       </header>
 
       {/* Clean 2-Pane Studio */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         {/* Left Control Sidebar */}
-        <aside className="lg:col-span-4 xl:col-span-3 border-r border-slate-200 dark:border-zinc-800 flex flex-col min-h-0 bg-white dark:bg-zinc-950 z-10">
+        <aside
+          className={cn(
+            "lg:col-span-4 xl:col-span-3 lg:border-r border-slate-200 dark:border-zinc-800 flex-col min-h-0 bg-white dark:bg-zinc-950 z-10 pb-16 lg:pb-0",
+            mobilePane === "controls" ? "flex flex-1" : "hidden lg:flex",
+          )}
+        >
           {/* App vs Website Target Selector */}
           <div className="px-3 pt-2.5 pb-2 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-2 bg-white dark:bg-zinc-950">
             <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 inline-flex items-center gap-1">
@@ -1159,8 +1316,13 @@ export function BuilderStudio() {
         </aside>
 
         {/* Right Canvas: Preview | Code */}
-        <section className="lg:col-span-8 xl:col-span-9 flex flex-col min-h-[540px] lg:min-h-0 bg-slate-100 dark:bg-zinc-900">
-          <div className="h-11 border-b border-slate-200 dark:border-zinc-800 px-4 flex items-center justify-between bg-white dark:bg-zinc-950">
+        <section
+          className={cn(
+            "lg:col-span-8 xl:col-span-9 flex-col min-h-[calc(100vh-8.5rem)] lg:min-h-0 bg-slate-100 dark:bg-zinc-900",
+            mobilePane === "preview" ? "flex flex-1" : "hidden lg:flex",
+          )}
+        >
+          <div className="min-h-11 py-1.5 lg:py-0 border-b border-slate-200 dark:border-zinc-800 px-3 sm:px-4 flex items-center justify-between gap-2 bg-white dark:bg-zinc-950">
             <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
               <button
                 type="button"
@@ -1200,32 +1362,34 @@ export function BuilderStudio() {
                 >
                   <RotateCw className="w-3.5 h-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setViewport("desktop")}
-                  title="Desktop"
-                  className={cn(
-                    "p-1.5 rounded cursor-pointer",
-                    viewport === "desktop"
-                      ? "bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100"
-                      : "text-slate-400 dark:text-zinc-500",
-                  )}
-                >
-                  <Laptop className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewport("mobile")}
-                  title="Mobile"
-                  className={cn(
-                    "p-1.5 rounded cursor-pointer",
-                    viewport === "mobile"
-                      ? "bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100"
-                      : "text-slate-400 dark:text-zinc-500",
-                  )}
-                >
-                  <Smartphone className="w-3.5 h-3.5" />
-                </button>
+                <div className="hidden lg:flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setViewport("desktop")}
+                    title="Desktop"
+                    className={cn(
+                      "p-1.5 rounded cursor-pointer",
+                      viewport === "desktop"
+                        ? "bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100"
+                        : "text-slate-400 dark:text-zinc-500",
+                    )}
+                  >
+                    <Laptop className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewport("mobile")}
+                    title="Mobile"
+                    className={cn(
+                      "p-1.5 rounded cursor-pointer",
+                      viewport === "mobile"
+                        ? "bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100"
+                        : "text-slate-400 dark:text-zinc-500",
+                    )}
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             ) : (
               <button
@@ -1240,7 +1404,7 @@ export function BuilderStudio() {
           </div>
 
           {canvasTab === "preview" ? (
-            <div className="relative flex-1 p-4 flex items-center justify-center overflow-hidden">
+            <div className="relative flex-1 p-2.5 sm:p-4 flex items-center justify-center overflow-hidden min-h-[460px]">
               <AnimatedBackdrop contained />
               {busyMode !== null && (
                 <div className="absolute inset-4 z-20 rounded-xl bg-white/95 dark:bg-zinc-950/95 border border-slate-200 dark:border-zinc-800 flex flex-col items-center justify-center gap-4 text-center p-6 animate-enter-up">
@@ -1310,7 +1474,10 @@ export function BuilderStudio() {
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setSidebarTab("clone")}
+                      onClick={() => {
+                        setSidebarTab("clone");
+                        setMobilePane("controls");
+                      }}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 px-3.5 py-2 text-xs font-medium cursor-pointer transition"
                     >
                       {targetKind === "app" ? (
